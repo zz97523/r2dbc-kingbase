@@ -18,10 +18,10 @@ package io.r2dbc.kingbase.mysql;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -31,6 +31,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.Year;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -39,17 +40,17 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TIMETZ;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIMETZ;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.AbstractMysqlCodec;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.decodeNumber;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.encodeText;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.resolveBindOid;
-import static io.r2dbc.kingbase.mysql.KingbaseMysqlTypeOids.equalsPg;
+import static io.r2dbc.kingbase.mysql.KingbaseMysqlTypeOids.equalsProtocolType;
 
 /**
  * Temporal codecs for Kingbase MySQL mode over the <strong>PostgreSQL wire</strong>.
  * <p>
- * Values are decoded from PG text/binary payloads. Type OIDs come from {@link KingbaseMysqlTypeOids}
+ * Values are decoded from PostgreSQL text/binary payloads. Type OIDs come from {@link KingbaseMysqlTypeOids}
  * ({@code pg_type}), not from the MySQL client protocol.
  */
 final class KingbaseMysqlTemporalCodecs {
@@ -201,20 +202,24 @@ final class KingbaseMysqlTemporalCodecs {
         Instant doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Instant> type) {
             String text = ByteBufUtils.decode(buffer).trim().replace(' ', 'T');
             try {
-                return Instant.parse(text.endsWith("Z") ? text : text + "Z");
-            } catch (Exception ex) {
-                return LocalDateTime.parse(text.replace("Z", "")).toInstant(ZoneOffset.UTC);
+                return Instant.parse(text);
+            } catch (RuntimeException ignored) {
+                try {
+                    return OffsetDateTime.parse(text).toInstant();
+                } catch (RuntimeException noOffset) {
+                    return LocalDateTime.parse(text).atZone(ZoneId.systemDefault()).toInstant();
+                }
             }
         }
 
         @Override
         public EncodedParameter encode(Object value) {
-            return encode(value, this.typeOids.encodeTimestamptz());
+            return encode(value, this.typeOids.encodeMysqlTimestamp());
         }
 
         @Override
         public EncodedParameter encode(Object value, int dataType) {
-            int oid = resolveBindOid(dataType, this.typeOids.encodeTimestamptz());
+            int oid = resolveBindOid(dataType, this.typeOids.encodeMysqlTimestamp());
             return encodeText(this.allocator, oid, value.toString());
         }
     }
@@ -222,7 +227,7 @@ final class KingbaseMysqlTemporalCodecs {
     static final class OffsetDateTimeCodec extends AbstractMysqlCodec<OffsetDateTime> {
 
         OffsetDateTimeCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
-            super(allocator, OffsetDateTime.class, KingbaseMysqlType.TIMESTAMP, typeOids);
+            super(allocator, OffsetDateTime.class, KingbaseMysqlType.TIMESTAMPTZ, typeOids);
         }
 
         @Override
@@ -236,8 +241,8 @@ final class KingbaseMysqlTemporalCodecs {
             String text = ByteBufUtils.decode(buffer).trim().replace(' ', 'T');
             try {
                 return OffsetDateTime.parse(text);
-            } catch (Exception ex) {
-                return LocalDateTime.parse(text).atOffset(ZoneOffset.UTC);
+            } catch (RuntimeException noOffset) {
+                return LocalDateTime.parse(text).atZone(ZoneId.systemDefault()).toOffsetDateTime();
             }
         }
 
@@ -248,20 +253,20 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         public EncodedParameter encode(Object value, int dataType) {
-            // r2dbc-mysql converts to server-zone LocalDateTime; on PG wire keep ISO with offset
+            // r2dbc-mysql converts to server-zone LocalDateTime; on PostgreSQL wire keep ISO with offset
             int oid = resolveBindOid(dataType, this.typeOids.encodeTimestamptz());
             return encodeText(this.allocator, oid, value.toString());
         }
     }
 
     /**
-     * {@link OffsetTime} over PG wire. Kingbase MySQL-mode {@code time} may use a custom OID;
-     * payloads remain PG text (no MySQL binary TIME packet).
+     * {@link OffsetTime} over PostgreSQL wire. Kingbase MySQL-mode {@code time} may use a custom OID;
+     * payloads remain PostgreSQL text (no MySQL binary TIME packet).
      */
     static final class OffsetTimeCodec extends AbstractMysqlCodec<OffsetTime> {
 
         OffsetTimeCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
-            super(allocator, OffsetTime.class, KingbaseMysqlType.TIME, typeOids);
+            super(allocator, OffsetTime.class, KingbaseMysqlType.TIMETZ, typeOids);
         }
 
         @Override
@@ -277,6 +282,12 @@ final class KingbaseMysqlTemporalCodecs {
             if (text.contains(" ")) {
                 text = text.substring(text.indexOf(' ') + 1);
             }
+            int length = text.length();
+            if (length >= 3 && (text.charAt(length - 3) == '+' || text.charAt(length - 3) == '-')
+                && Character.isDigit(text.charAt(length - 2))
+                && Character.isDigit(text.charAt(length - 1))) {
+                text = text + ":00";
+            }
             try {
                 return OffsetTime.parse(text);
             } catch (Exception ignored) {
@@ -286,17 +297,17 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         public EncodedParameter encode(Object value) {
-            return encode(value, this.typeOids.encodeTime());
+            return encode(value, this.typeOids.encodeTimetz());
         }
 
         @Override
         public EncodedParameter encode(Object value, int dataType) {
             OffsetTime ot = (OffsetTime) value;
-            int oid = resolveBindOid(dataType, this.typeOids.encodeTime());
-            if (equalsPg(oid, TIMETZ) || equalsPg(dataType, TIMETZ)) {
+            int oid = resolveBindOid(dataType, this.typeOids.encodeTimetz());
+            if (equalsProtocolType(oid, TIMETZ) || equalsProtocolType(dataType, TIMETZ)) {
                 return encodeText(this.allocator, oid, ot.toString());
             }
-            // r2dbc-mysql: convert to server-zone local time; default UTC on PG wire
+            // r2dbc-mysql: convert to server-zone local time; default UTC on PostgreSQL wire
             LocalTime local = ot.withOffsetSameInstant(ZoneOffset.UTC).toLocalTime();
             return encodeText(this.allocator, oid, local.toString());
         }
@@ -319,8 +330,12 @@ final class KingbaseMysqlTemporalCodecs {
             String text = ByteBufUtils.decode(buffer).trim().replace(' ', 'T');
             try {
                 return ZonedDateTime.parse(text);
-            } catch (Exception ex) {
-                return LocalDateTime.parse(text).atZone(ZoneOffset.UTC);
+            } catch (RuntimeException noZone) {
+                try {
+                    return OffsetDateTime.parse(text).toZonedDateTime();
+                } catch (RuntimeException noOffset) {
+                    return LocalDateTime.parse(text).atZone(ZoneId.systemDefault());
+                }
             }
         }
 

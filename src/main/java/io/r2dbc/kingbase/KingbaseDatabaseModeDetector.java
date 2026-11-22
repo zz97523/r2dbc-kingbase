@@ -16,7 +16,7 @@
 
 package io.r2dbc.kingbase;
 
-import io.r2dbc.postgresql.api.PostgresqlConnection;
+import io.r2dbc.kingbase.api.KingbaseESConnection;
 import io.r2dbc.spi.R2dbcNonTransientResourceException;
 import reactor.core.publisher.Mono;
 import reactor.util.Logger;
@@ -77,7 +77,7 @@ public final class KingbaseDatabaseModeDetector {
      * @param connection live connection
      * @return detection result
      */
-    public static Mono<Detection> detect(PostgresqlConnection connection) {
+    public static Mono<Detection> detect(KingbaseESConnection connection) {
         return connection.createStatement("SHOW database_mode")
             .execute()
             .flatMap(result -> result.map((row, metadata) -> {

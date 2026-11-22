@@ -2,10 +2,10 @@ package io.r2dbc.kingbase.oracle;
 
 import io.r2dbc.kingbase.KingbaseMoney;
 import io.r2dbc.kingbase.KingbaseXml;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.DefaultCodecs;
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.DefaultCodecs;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,8 +17,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
-import static io.r2dbc.postgresql.util.TestByteBufAllocator.TEST;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.util.TestByteBufAllocator.TEST;
 import static org.assertj.core.api.Assertions.assertThat;
 
 final class KingbaseOracleJdbcParityCodecUnitTests {
@@ -94,23 +94,23 @@ final class KingbaseOracleJdbcParityCodecUnitTests {
         KingbaseOracleTextBinaryCodecs.StringCodec stringCodec =
             new KingbaseOracleTextBinaryCodecs.StringCodec(TEST, KingbaseOracleTypeOids.withNamedTypes(
                 java.util.Collections.singletonMap("xml", 142)));
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(stringCodec.encode("<a/>", 142))
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(stringCodec.encode("<a/>", 142))
             .hasType(142)
             .hasValue(ByteBufUtils.encode(TEST, "<a/>"));
 
         KingbaseOracleTypeOids typeOids = KingbaseOracleTypeOids.withNamedTypes(
             java.util.Collections.singletonMap("money", 790));
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(
             new KingbaseOracleNumericCodecs.BigDecimalCodec(TEST, typeOids)
                 .encode(new BigDecimal("12.34"), 790))
             .hasType(790)
             .hasValue(ByteBufUtils.encode(TEST, "12.34"));
 
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(
             this.codecs.encode(new KingbaseXml("<root/>")))
             .hasType(142)
             .hasValue(ByteBufUtils.encode(TEST, "<root/>"));
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(
             this.codecs.encode(new KingbaseMoney("98.76")))
             .hasType(790)
             .hasValue(ByteBufUtils.encode(TEST, "98.76"));
@@ -130,12 +130,12 @@ final class KingbaseOracleJdbcParityCodecUnitTests {
 
     @Test
     void shouldNotInferXmlOrMoneyFromOrdinaryJavaArrays() {
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(
             this.codecs.encode(new String[] { "first", "second" }))
-            .hasType(PostgresqlObjectId.TEXT_ARRAY.getObjectId());
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(
+            .hasType(KingbaseESObjectId.TEXT_ARRAY.getObjectId());
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(
             this.codecs.encode(new Double[] { 1.25d, 2.5d }))
-            .hasType(PostgresqlObjectId.FLOAT8_ARRAY.getObjectId());
+            .hasType(KingbaseESObjectId.FLOAT8_ARRAY.getObjectId());
     }
 
     @Test
@@ -151,7 +151,7 @@ final class KingbaseOracleJdbcParityCodecUnitTests {
     void shouldBindJdbcObjectStyleExtensionValueWithItsNativeOid() {
         KingbaseOracleObject value = new KingbaseOracleObject("macaddr", "08:00:2b:01:02:03");
 
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(this.codecs.encode(value))
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(this.codecs.encode(value))
             .hasType(829)
             .hasValue(ByteBufUtils.encode(TEST, "08:00:2b:01:02:03"));
     }
@@ -169,7 +169,7 @@ final class KingbaseOracleJdbcParityCodecUnitTests {
 
     @Test
     void shouldNotInferJsonFromOrdinaryStringContent() {
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(
             this.codecs.encode("{not necessarily json}"))
             .hasType(VARCHAR2)
             .hasValue(ByteBufUtils.encode(TEST, "{not necessarily json}"));
@@ -184,7 +184,7 @@ final class KingbaseOracleJdbcParityCodecUnitTests {
 
         assertThat(value).isEqualTo(new KingbaseOracleObject("jsonb", "{\"value\":1}"));
         assertThat(text).isEqualTo("{\"value\":1}");
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(
             this.codecs.encode(new KingbaseOracleObject("jsonb", "{\"write\":true}")))
             .hasType(JSONB)
             .hasValue(ByteBufUtils.encode(TEST, "{\"write\":true}"));

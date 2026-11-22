@@ -18,23 +18,24 @@ package io.r2dbc.kingbase.mysql;
 
 import io.netty.buffer.ByteBuf;
 import io.r2dbc.kingbase.KingbaseXml;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.DefaultCodecs;
-import io.r2dbc.postgresql.codec.Json;
-import io.r2dbc.postgresql.codec.Point;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.DefaultCodecs;
+import io.r2dbc.kingbase.codec.Json;
+import io.r2dbc.kingbase.codec.Point;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
+import java.net.InetAddress;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
-import static io.r2dbc.postgresql.util.TestByteBufAllocator.TEST;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.util.TestByteBufAllocator.TEST;
 import static org.assertj.core.api.Assertions.assertThat;
 
 final class KingbaseMysqlSpecialCodecUnitTests {
@@ -53,6 +54,8 @@ final class KingbaseMysqlSpecialCodecUnitTests {
 
     private static final int POINT_ARRAY = 9107;
 
+    private static final int CIDR = 650;
+
     private DefaultCodecs codecs;
 
     @BeforeEach
@@ -65,6 +68,7 @@ final class KingbaseMysqlSpecialCodecUnitTests {
         types.put("xml", XML);
         types.put("point", POINT);
         types.put("_point", POINT_ARRAY);
+        types.put("cidr", CIDR);
 
         KingbaseMysqlTypeOids typeOids = KingbaseMysqlTypeOids.withNamedTypes(types);
         assertThat(typeOids.isEnum(ENUM)).isTrue();
@@ -73,6 +77,7 @@ final class KingbaseMysqlSpecialCodecUnitTests {
         assertThat(typeOids.isJsonb(JSONB)).isTrue();
         assertThat(typeOids.isXml(XML)).isTrue();
         assertThat(typeOids.isPoint(POINT)).isTrue();
+        assertThat(typeOids.isCidr(CIDR)).isTrue();
 
         this.codecs = new DefaultCodecs(TEST, false);
         List<Codec<?>> mysqlCodecs = KingbaseMysqlCodecs.create(TEST, typeOids);
@@ -93,7 +98,7 @@ final class KingbaseMysqlSpecialCodecUnitTests {
         assertThat(enumValue).isEqualTo(MysqlValue.BLUE);
         assertThat(setArray).containsExactly("red", "blue");
         assertThat(set).isEqualTo(new LinkedHashSet<>(java.util.Arrays.asList("red", "blue")));
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(
             this.codecs.encode(new LinkedHashSet<>(java.util.Arrays.asList("red", "blue"))))
             .hasValue(ByteBufUtils.encode(TEST, "red,blue"));
     }
@@ -111,7 +116,7 @@ final class KingbaseMysqlSpecialCodecUnitTests {
         assertThat(json.asString()).isEqualTo("{\"name\":\"kingbase\"}");
         assertThat(jsonText).isEqualTo("[1,2]");
         assertThat(jsonb.asString()).isEqualTo("{\"ok\":true}");
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(
             this.codecs.encode(Json.of("{\"write\":true}")))
             .hasType(JSONB)
             .hasValue(ByteBufUtils.encode(TEST, "{\"write\":true}"));
@@ -129,12 +134,20 @@ final class KingbaseMysqlSpecialCodecUnitTests {
         assertThat(xml).isEqualTo("<root/>");
         assertThat(point).isEqualTo(Point.of(1.5, -2.25));
         assertThat(points).containsExactly(Point.of(1, 2), Point.of(3, 4));
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(
             this.codecs.encode(new KingbaseXml("<write/>")))
             .hasType(XML)
             .hasValue(ByteBufUtils.encode(TEST, "<write/>"));
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(this.codecs.encode(Point.of(5, 6)))
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(this.codecs.encode(Point.of(5, 6)))
             .hasType(POINT);
+    }
+
+    @Test
+    void shouldDecodeCidrAsInetAddress() throws Exception {
+        InetAddress address = this.codecs.decode(ByteBufUtils.encode(TEST, "192.0.2.0/24"),
+            CIDR, FORMAT_TEXT, InetAddress.class);
+
+        assertThat(address).isEqualTo(InetAddress.getByName("192.0.2.0"));
     }
 
     private enum MysqlValue {

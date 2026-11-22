@@ -17,7 +17,7 @@
 package io.r2dbc.kingbase.mysql;
 
 import io.r2dbc.kingbase.KingbaseSqlMapper;
-import io.r2dbc.postgresql.util.Assert;
+import io.r2dbc.kingbase.util.Assert;
 
 /**
  * MySQL-mode SQL mapper for KingbaseES.
@@ -206,6 +206,17 @@ public final class KingbaseMysqlSqlMapper implements KingbaseSqlMapper {
         int i = start + 1;
         while (i < sql.length()) {
             char c = sql.charAt(i);
+            if (quote == '\'' && c == '\\' && i + 1 < sql.length()) {
+                char escaped = sql.charAt(i + 1);
+                if (escaped == quote) {
+                    // The shared KingbaseES parser understands SQL-standard doubled quotes.
+                    out.append(quote).append(quote);
+                } else {
+                    out.append(c).append(escaped);
+                }
+                i += 2;
+                continue;
+            }
             out.append(c);
             if (c == quote) {
                 // escaped quote by doubling
@@ -217,11 +228,6 @@ public final class KingbaseMysqlSqlMapper implements KingbaseSqlMapper {
                 return i + 1;
             }
             // MySQL backslash escape inside strings
-            if (quote == '\'' && c == '\\' && i + 1 < sql.length()) {
-                out.append(sql.charAt(i + 1));
-                i += 2;
-                continue;
-            }
             i++;
         }
         return sql.length();

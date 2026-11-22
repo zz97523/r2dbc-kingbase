@@ -19,32 +19,32 @@ package io.r2dbc.kingbase.oracle;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.ByteBufUtil;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.CodecMetadata;
-import io.r2dbc.postgresql.codec.PostgresTypeIdentifier;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.Assert;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.CodecMetadata;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.Assert;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import reactor.core.publisher.Mono;
 
 import java.nio.ByteBuffer;
 import java.sql.RowId;
 import java.util.Arrays;
 
-import static io.r2dbc.postgresql.client.EncodedParameter.NULL_VALUE;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BPCHAR;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BYTEA;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TEXT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.VARCHAR;
+import static io.r2dbc.kingbase.client.EncodedParameter.NULL_VALUE;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BPCHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BYTEA;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TEXT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARCHAR;
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.AbstractOracleCodec;
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.STRING_OIDS;
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.decodeBinaryText;
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.encodeText;
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.nullParameter;
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.resolveBindOid;
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
 /**
  * String / binary codecs for Kingbase Oracle mode (VARCHAR2 / RAW habits).
@@ -67,7 +67,7 @@ final class KingbaseOracleTextBinaryCodecs {
             }
             return this.typeOids.canDecodeTextExtension(dataType, format,
                 this.typeOids.isText(dataType) || this.typeOids.isNumber(dataType)
-                    || KingbaseOracleTypeOids.isPgOid(dataType, STRING_OIDS));
+                    || KingbaseOracleTypeOids.isProtocolOid(dataType, STRING_OIDS));
         }
 
         @Override
@@ -106,8 +106,8 @@ final class KingbaseOracleTextBinaryCodecs {
         }
 
         @Override
-        public Iterable<PostgresTypeIdentifier> getDataTypes() {
-            return Arrays.<PostgresTypeIdentifier>asList(VARCHAR, TEXT, BPCHAR);
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
+            return Arrays.<KingbaseESTypeIdentifier>asList(VARCHAR, TEXT, BPCHAR);
         }
 
         @Override
@@ -157,6 +157,11 @@ final class KingbaseOracleTextBinaryCodecs {
         }
 
         @Override
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
+            return Arrays.asList(() -> this.typeOids.encodeBinary(), BYTEA);
+        }
+
+        @Override
         public boolean canDecode(int dataType, Format format, Class<?> type) {
             return type == byte[].class
                 && this.typeOids.canDecodeTextExtension(dataType, format,
@@ -165,7 +170,7 @@ final class KingbaseOracleTextBinaryCodecs {
 
         @Override
         byte[] doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends byte[]> type) {
-            if (this.typeOids.isBinary(dataType) || KingbaseOracleTypeOids.equalsPg(dataType, BYTEA)) {
+            if (this.typeOids.isBinary(dataType) || KingbaseOracleTypeOids.equalsProtocolType(dataType, BYTEA)) {
                 // Kingbase may return bytea as text (octal/hex escaped) even when format=BINARY
                 return decodeBinaryText(ByteBufUtils.decode(buffer));
             }
@@ -238,7 +243,15 @@ final class KingbaseOracleTextBinaryCodecs {
         }
 
         @Override
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
+            return Arrays.asList(() -> this.typeOids.encodeBinary(), BYTEA);
+        }
+
+        @Override
         public boolean canDecode(int dataType, Format format, Class<?> type) {
+            if (type == Object.class) {
+                return this.typeOids.isBinary(dataType) || KingbaseOracleTypeOids.equalsProtocolType(dataType, BYTEA);
+            }
             return type == ByteBuffer.class && this.delegate.canDecode(dataType, format, byte[].class);
         }
 

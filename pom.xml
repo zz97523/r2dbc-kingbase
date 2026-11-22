@@ -28,8 +28,8 @@
     <packaging>jar</packaging>
 
     <name>R2DBC Kingbase Driver (0.9.x)</name>
-    <description>Kingbase R2DBC driver based on r2dbc-postgresql 0.9.x and the PostgreSQL wire protocol</description>
-    <url>https://github.com/pgjdbc/r2dbc-postgresql</url>
+    <description>KingbaseES R2DBC driver using the PostgreSQL-compatible wire protocol</description>
+    <url>https://github.com/zz97523/r2dbc-kingbase</url>
 
     <properties>
         <assertj.version>3.23.1</assertj.version>
@@ -64,8 +64,8 @@
     </licenses>
 
     <scm>
-        <connection>scm:git:https://github.com/pgjdbc/r2dbc-postgresql</connection>
-        <url>https://github.com/pgjdbc/r2dbc-postgresql</url>
+        <connection>scm:git:https://github.com/zz97523/r2dbc-kingbase</connection>
+        <url>https://github.com/zz97523/r2dbc-kingbase</url>
     </scm>
 
     <developers>
@@ -292,7 +292,7 @@
                         </manifest>
                         <manifestEntries>
                             <R2DBC-Specification-Version>${r2dbc-spi.version}</R2DBC-Specification-Version>
-                            <Automatic-Module-Name>r2dbc.postgresql</Automatic-Module-Name>
+                            <Automatic-Module-Name>r2dbc.kingbase</Automatic-Module-Name>
                         </manifestEntries>
                     </archive>
                 </configuration>
@@ -350,7 +350,7 @@
                 <version>3.4.1</version>
                 <configuration>
                     <excludePackageNames>
-                        io.r2dbc.postgresql.authentication,io.r2dbc.postgresql.client,io.r2dbc.postgresql.message,io.r2dbc.postgresql.util
+                        io.r2dbc.kingbase.authentication,io.r2dbc.kingbase.client,io.r2dbc.kingbase.message,io.r2dbc.kingbase.util
                     </excludePackageNames>
                     <links>
                         <link>https://r2dbc.io/spec/${r2dbc-spi.version}/api/</link>

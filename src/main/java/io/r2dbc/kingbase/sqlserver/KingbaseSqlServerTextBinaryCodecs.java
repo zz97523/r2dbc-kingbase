@@ -19,35 +19,38 @@ package io.r2dbc.kingbase.sqlserver;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.ByteBufUtil;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.CodecMetadata;
-import io.r2dbc.postgresql.codec.PostgresTypeIdentifier;
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.Assert;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.CodecMetadata;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.Assert;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import io.r2dbc.kingbase.KingbaseMoneyCodecSupport;
 import io.r2dbc.kingbase.KingbaseMoney;
 import io.r2dbc.kingbase.KingbaseXml;
 import reactor.core.publisher.Mono;
+import reactor.util.annotation.Nullable;
 
 import java.nio.ByteBuffer;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.BitSet;
 
-import static io.r2dbc.postgresql.client.EncodedParameter.NULL_VALUE;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BIT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BPCHAR;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BYTEA;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT2;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT4;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT8;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TEXT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.UUID;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.VARBIT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.VARCHAR;
+import static io.r2dbc.kingbase.client.EncodedParameter.NULL_VALUE;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BIT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BPCHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BYTEA;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT2;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT4;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT8;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TEXT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.UUID;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARBIT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARCHAR;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.AbstractSqlServerCodec;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.STRING_OIDS;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.encodeText;
@@ -55,8 +58,8 @@ import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.nullPara
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.resolveBinaryBindOid;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.resolveBindOid;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.resolveTextBindOid;
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
 /**
  * String / binary / UUID / bitset / enum codecs for Kingbase SQL Server mode.
@@ -312,7 +315,7 @@ final class KingbaseSqlServerTextBinaryCodecs {
             }
             return this.typeOids.canDecodeTextExtension(dataType, format,
                 this.typeOids.isText(dataType) || this.typeOids.isNumeric(dataType)
-                    || KingbaseSqlServerTypeOids.isPgOid(dataType, STRING_OIDS));
+                    || KingbaseSqlServerTypeOids.isProtocolOid(dataType, STRING_OIDS));
         }
 
         @Override
@@ -353,8 +356,8 @@ final class KingbaseSqlServerTextBinaryCodecs {
         }
 
         @Override
-        public Iterable<PostgresTypeIdentifier> getDataTypes() {
-            return Arrays.<PostgresTypeIdentifier>asList(VARCHAR, TEXT, BPCHAR);
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
+            return Arrays.<KingbaseESTypeIdentifier>asList(VARCHAR, TEXT, BPCHAR);
         }
 
         @Override
@@ -401,7 +404,7 @@ final class KingbaseSqlServerTextBinaryCodecs {
     static final class BitSetCodec extends AbstractSqlServerCodec<BitSet> {
 
         BitSetCodec(ByteBufAllocator allocator, KingbaseSqlServerTypeOids typeOids) {
-            super(allocator, BitSet.class, KingbaseSqlServerType.BIT, typeOids);
+            super(allocator, BitSet.class, KingbaseSqlServerType.VARBIT, typeOids);
         }
 
         @Override
@@ -412,8 +415,8 @@ final class KingbaseSqlServerTextBinaryCodecs {
 
         @Override
         BitSet doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends BitSet> type) {
-            if (PostgresqlObjectId.isValid(dataType)) {
-                PostgresqlObjectId oid = PostgresqlObjectId.valueOf(dataType);
+            if (KingbaseESObjectId.isValid(dataType)) {
+                KingbaseESObjectId oid = KingbaseESObjectId.valueOf(dataType);
                 if (oid == INT2 || oid == INT4 || oid == INT8) {
                     long bits = KingbaseSqlServerCodecSupport.decodeNumber(buffer, dataType, format).longValue();
                     return BitSet.valueOf(new long[]{bits});
@@ -448,15 +451,19 @@ final class KingbaseSqlServerTextBinaryCodecs {
 
         @Override
         public EncodedParameter encode(Object value) {
-            return encode(value, this.typeOids.encodeBitAsInt());
+            return encode(value, this.typeOids.encodeVarbit());
         }
 
         @Override
         public EncodedParameter encode(Object value, int dataType) {
             BitSet set = (BitSet) value;
-            long bits = set.isEmpty() ? 0L : set.toLongArray()[0];
-            int oid = resolveBindOid(dataType, this.typeOids.encodeBitAsInt());
-            return encodeText(this.allocator, oid, Long.toString(bits));
+            int oid = resolveBindOid(dataType, this.typeOids.encodeVarbit());
+            int length = Math.max(1, set.length());
+            StringBuilder bits = new StringBuilder(length);
+            for (int i = length - 1; i >= 0; i--) {
+                bits.append(set.get(i) ? '1' : '0');
+            }
+            return encodeText(this.allocator, oid, bits.toString());
         }
 
         private static void reverse(byte[] bytes) {
@@ -471,7 +478,7 @@ final class KingbaseSqlServerTextBinaryCodecs {
     static final class ByteArrayCodec extends AbstractSqlServerCodec<byte[]> {
 
         ByteArrayCodec(ByteBufAllocator allocator) {
-            this(allocator, KingbaseSqlServerTypeOids.postgresqlDefaults());
+            this(allocator, KingbaseSqlServerTypeOids.protocolDefaults());
         }
 
         ByteArrayCodec(ByteBufAllocator allocator, KingbaseSqlServerTypeOids typeOids) {
@@ -492,8 +499,8 @@ final class KingbaseSqlServerTextBinaryCodecs {
 
         @Override
         byte[] doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends byte[]> type) {
-            if (format == FORMAT_BINARY || KingbaseSqlServerTypeOids.equalsPg(dataType, BYTEA) || this.typeOids.isBinary(dataType)) {
-                if (format == FORMAT_TEXT && !KingbaseSqlServerTypeOids.equalsPg(dataType, BYTEA) && !this.typeOids.isBinary(dataType)) {
+            if (format == FORMAT_BINARY || KingbaseSqlServerTypeOids.equalsProtocolType(dataType, BYTEA) || this.typeOids.isBinary(dataType)) {
+                if (format == FORMAT_TEXT && !KingbaseSqlServerTypeOids.equalsProtocolType(dataType, BYTEA) && !this.typeOids.isBinary(dataType)) {
                     return ByteBufUtils.decode(buffer).getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 }
                 if (format == FORMAT_TEXT) {
@@ -570,12 +577,12 @@ final class KingbaseSqlServerTextBinaryCodecs {
             return type == java.util.UUID.class
                 && this.typeOids.canDecodeTextExtension(dataType, format,
                 this.typeOids.isUuid(dataType) || this.typeOids.isText(dataType)
-                    || KingbaseSqlServerTypeOids.equalsPg(dataType, UUID));
+                    || KingbaseSqlServerTypeOids.equalsProtocolType(dataType, UUID));
         }
 
         @Override
         java.util.UUID doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends java.util.UUID> type) {
-            if (format == FORMAT_BINARY && KingbaseSqlServerTypeOids.equalsPg(dataType, UUID)) {
+            if (format == FORMAT_BINARY && KingbaseSqlServerTypeOids.equalsProtocolType(dataType, UUID)) {
                 return new java.util.UUID(buffer.readLong(), buffer.readLong());
             }
             return java.util.UUID.fromString(ByteBufUtils.decode(buffer).trim());
@@ -595,6 +602,62 @@ final class KingbaseSqlServerTextBinaryCodecs {
         @Override
         public EncodedParameter encodeNull() {
             return nullParameter(this.typeOids.encodeUuid());
+        }
+    }
+
+    /** CIDR has a distinct OID while the stock InetAddress codec recognizes INET only. */
+    static final class CidrCodec implements Codec<InetAddress> {
+
+        private final KingbaseSqlServerTypeOids typeOids;
+
+        CidrCodec(KingbaseSqlServerTypeOids typeOids) {
+            this.typeOids = Assert.requireNonNull(typeOids, "typeOids must not be null");
+        }
+
+        @Override
+        public boolean canDecode(int dataType, Format format, Class<?> type) {
+            return format == FORMAT_TEXT && this.typeOids.isCidr(dataType)
+                && (type == InetAddress.class || type == Object.class);
+        }
+
+        @Override
+        public @Nullable InetAddress decode(@Nullable ByteBuf buffer, int dataType, Format format,
+                                            Class<? extends InetAddress> type) {
+            if (buffer == null) {
+                return null;
+            }
+            String value = ByteBufUtils.decode(buffer);
+            int slash = value.indexOf('/');
+            try {
+                return InetAddress.getByName(slash < 0 ? value : value.substring(0, slash));
+            } catch (UnknownHostException e) {
+                throw new IllegalArgumentException("Cannot decode CIDR value '" + value + "'", e);
+            }
+        }
+
+        @Override
+        public boolean canEncode(Object value) {
+            return false;
+        }
+
+        @Override
+        public boolean canEncodeNull(Class<?> type) {
+            return false;
+        }
+
+        @Override
+        public EncodedParameter encode(Object value) {
+            throw new UnsupportedOperationException("Decode-only codec");
+        }
+
+        @Override
+        public EncodedParameter encode(Object value, int dataType) {
+            throw new UnsupportedOperationException("Decode-only codec");
+        }
+
+        @Override
+        public EncodedParameter encodeNull() {
+            throw new UnsupportedOperationException("Decode-only codec");
         }
     }
 

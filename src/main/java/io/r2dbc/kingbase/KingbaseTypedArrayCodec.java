@@ -18,11 +18,11 @@ package io.r2dbc.kingbase;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.codec.ArrayCodec;
-import io.r2dbc.postgresql.codec.ArrayCodecDelegate;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.PostgresTypeIdentifier;
-import io.r2dbc.postgresql.message.Format;
+import io.r2dbc.kingbase.codec.ArrayCodec;
+import io.r2dbc.kingbase.codec.ArrayCodecDelegate;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.message.Format;
 
 import java.lang.reflect.Array;
 import java.util.Collections;
@@ -64,7 +64,7 @@ public final class KingbaseTypedArrayCodec<T> extends ArrayCodec<T> {
         return this.encodingEnabled && super.canEncodeNull(type);
     }
 
-    private static PostgresTypeIdentifier identifier(int oid) {
+    private static KingbaseESTypeIdentifier identifier(int oid) {
         return () -> oid;
     }
 
@@ -95,7 +95,7 @@ public final class KingbaseTypedArrayCodec<T> extends ArrayCodec<T> {
         }
 
         @Override
-        public Iterable<PostgresTypeIdentifier> getDataTypes() {
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
             return Collections.singleton(identifier(this.scalarOid));
         }
 
@@ -105,12 +105,12 @@ public final class KingbaseTypedArrayCodec<T> extends ArrayCodec<T> {
         }
 
         @Override
-        public PostgresTypeIdentifier getArrayDataType() {
+        public KingbaseESTypeIdentifier getArrayDataType() {
             return identifier(this.arrayOid);
         }
 
         @Override
-        public T decode(ByteBuf buffer, PostgresTypeIdentifier dataType, Format format,
+        public T decode(ByteBuf buffer, KingbaseESTypeIdentifier dataType, Format format,
                         Class<? extends T> type) {
             return this.scalarCodec.decode(buffer, this.scalarOid, format, type);
         }

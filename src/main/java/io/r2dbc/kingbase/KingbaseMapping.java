@@ -33,7 +33,7 @@ public final class KingbaseMapping {
      * Resolve the SQL mapper for the given mode.
      * <p>
      * {@link KingbaseMode#AUTO} is <strong>not</strong> resolved here. Auto-detect happens in
-     * {@code PostgresqlConnectionFactory} via {@link KingbaseDatabaseModeDetector} ({@code SHOW
+     * {@code KingbaseESConnectionFactory} via {@link KingbaseDatabaseModeDetector} ({@code SHOW
      * database_mode}); afterward {@code applyKingbaseMode} calls this method with a concrete mode
      * ({@code MYSQL}/{@code ORACLE}/{@code SQLSERVER}/{@code POSTGRESQL}). Until detection finishes,
      * {@code AUTO} uses the PostgreSQL identity mapper only as a temporary bootstrap.

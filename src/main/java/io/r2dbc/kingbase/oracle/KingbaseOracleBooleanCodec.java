@@ -18,24 +18,24 @@ package io.r2dbc.kingbase.oracle;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.CodecMetadata;
-import io.r2dbc.postgresql.codec.PostgresTypeIdentifier;
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.Assert;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.CodecMetadata;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.Assert;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import javax.annotation.Nullable;
 
 import java.math.BigDecimal;
 import java.util.Collections;
 
-import static io.r2dbc.postgresql.client.EncodedParameter.NULL_VALUE;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BIT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BOOL;
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.client.EncodedParameter.NULL_VALUE;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BIT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BOOL;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.decodeNumber;
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.encodeText;
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.resolveBindOid;
@@ -43,7 +43,7 @@ import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.resolveBindOid
 /**
  * Oracle-oriented boolean codec.
  * <p>
- * BOOLEAN columns use PG {@code t}/{@code f}; numeric/{@code NUMBER(1)} columns use {@code 1}/{@code 0}.
+ * BOOLEAN columns use PostgreSQL {@code t}/{@code f}; numeric/{@code NUMBER(1)} columns use {@code 1}/{@code 0}.
  */
 final class KingbaseOracleBooleanCodec implements Codec<Boolean>, CodecMetadata {
 
@@ -52,7 +52,7 @@ final class KingbaseOracleBooleanCodec implements Codec<Boolean>, CodecMetadata 
     private final KingbaseOracleTypeOids typeOids;
 
     KingbaseOracleBooleanCodec(ByteBufAllocator allocator) {
-        this(allocator, KingbaseOracleTypeOids.postgresqlDefaults());
+        this(allocator, KingbaseOracleTypeOids.protocolDefaults());
     }
 
     KingbaseOracleBooleanCodec(ByteBufAllocator allocator, KingbaseOracleTypeOids typeOids) {
@@ -66,7 +66,7 @@ final class KingbaseOracleBooleanCodec implements Codec<Boolean>, CodecMetadata 
     }
 
     @Override
-    public Iterable<PostgresTypeIdentifier> getDataTypes() {
+    public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
         return Collections.singleton(BIT);
     }
 
@@ -98,10 +98,10 @@ final class KingbaseOracleBooleanCodec implements Codec<Boolean>, CodecMetadata 
         if (buffer == null) {
             return null;
         }
-        if (format == FORMAT_BINARY && KingbaseOracleTypeOids.equalsPg(dataType, BIT)) {
+        if (format == FORMAT_BINARY && KingbaseOracleTypeOids.equalsProtocolType(dataType, BIT)) {
             return decodeBinaryBit(buffer);
         }
-        if (format == FORMAT_TEXT || !PostgresqlObjectId.isValid(dataType)) {
+        if (format == FORMAT_TEXT || !KingbaseESObjectId.isValid(dataType)) {
             String text = ByteBufUtils.decode(buffer).trim();
             if (text.isEmpty()) {
                 return false;
@@ -120,7 +120,7 @@ final class KingbaseOracleBooleanCodec implements Codec<Boolean>, CodecMetadata 
                 return !text.isEmpty();
             }
         }
-        if (KingbaseOracleTypeOids.equalsPg(dataType, BOOL)) {
+        if (KingbaseOracleTypeOids.equalsProtocolType(dataType, BOOL)) {
             return buffer.readBoolean();
         }
         return decodeNumber(buffer, dataType, format).intValue() != 0;
@@ -151,7 +151,7 @@ final class KingbaseOracleBooleanCodec implements Codec<Boolean>, CodecMetadata 
     }
 
     private boolean isNumericBoolOid(int oid) {
-        if (KingbaseOracleTypeOids.equalsPg(oid, BOOL)) {
+        if (KingbaseOracleTypeOids.equalsProtocolType(oid, BOOL)) {
             return false;
         }
         return this.typeOids.isNumber(oid);

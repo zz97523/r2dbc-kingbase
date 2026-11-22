@@ -16,9 +16,7 @@
 
 package io.r2dbc.kingbase;
 
-import io.r2dbc.postgresql.PostgresqlConnectionConfiguration;
-import io.r2dbc.postgresql.PostgresqlConnectionFactoryProvider;
-import io.r2dbc.postgresql.util.Assert;
+import io.r2dbc.kingbase.util.Assert;
 import io.r2dbc.spi.ConnectionFactoryOptions;
 import io.r2dbc.spi.ConnectionFactoryProvider;
 import io.r2dbc.spi.Option;
@@ -46,7 +44,7 @@ public final class KingbaseConnectionFactoryProvider implements ConnectionFactor
     public static final Option<KingbaseMode> MODE = Option.valueOf("mode");
 
     /**
-     * Alias for {@link #MODE} (same meaning as postgresql provider's {@code kingbaseMode}).
+     * Alias for {@link #MODE} used by the underlying KingbaseES configuration.
      */
     public static final Option<KingbaseMode> KINGBASE_MODE = Option.valueOf("kingbaseMode");
 
@@ -54,8 +52,8 @@ public final class KingbaseConnectionFactoryProvider implements ConnectionFactor
     public KingbaseConnectionFactory create(ConnectionFactoryOptions connectionFactoryOptions) {
         Assert.requireNonNull(connectionFactoryOptions, "connectionFactoryOptions must not be null");
 
-        PostgresqlConnectionConfiguration.Builder builder =
-            PostgresqlConnectionFactoryProvider.builder(connectionFactoryOptions);
+        KingbaseESConnectionConfiguration.Builder builder =
+            KingbaseESConnectionFactoryProvider.builder(connectionFactoryOptions);
 
         KingbaseMode mode = resolveMode(connectionFactoryOptions);
         builder.kingbaseMode(mode);

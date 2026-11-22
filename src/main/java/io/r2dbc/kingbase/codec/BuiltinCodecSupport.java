@@ -1,0 +1,101 @@
+/*
+ * Copyright 2021 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package io.r2dbc.kingbase.codec;
+
+import io.netty.buffer.ByteBufAllocator;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.Assert;
+import io.r2dbc.kingbase.util.ByteBufUtils;
+
+import java.util.Collections;
+import java.util.function.Function;
+
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
+
+/**
+ * Base class for typical built-in codecs that support to-text encoding for singular values and array items through {@link ArrayCodecDelegate}.
+ */
+abstract class BuiltinCodecSupport<T> extends AbstractCodec<T> implements ArrayCodecDelegate<T> {
+
+    private final ByteBufAllocator byteBufAllocator;
+
+    private final KingbaseESObjectId dataType;
+
+    private final KingbaseESObjectId arrayDataType;
+
+    private final Function<T, String> toTextEncoder;
+
+    /**
+     * Create a new {@link BuiltinCodecSupport}.
+     *
+     * @param type              the type handled by this codec.
+     * @param byteBufAllocator  allocator
+     * @param dataType      KingbaseES OID for singular values
+     * @param arrayDataType KingbaseES array type OID variant of {@code dataType}
+     * @param toTextEncoder     function to encode a value to {@link String}
+     */
+    BuiltinCodecSupport(Class<T> type, ByteBufAllocator byteBufAllocator, KingbaseESObjectId dataType, KingbaseESObjectId arrayDataType, Function<T, String> toTextEncoder) {
+        super(type);
+        this.byteBufAllocator = Assert.requireNonNull(byteBufAllocator, "byteBufAllocator must not be null");
+        this.dataType = Assert.requireNonNull(dataType, "dataType must not be null");
+        this.arrayDataType = Assert.requireNonNull(arrayDataType, "arrayDataType must not be null");
+        this.toTextEncoder = Assert.requireNonNull(toTextEncoder, "toTextEncoder must not be null");
+    }
+
+    @Override
+    boolean doCanDecode(KingbaseESObjectId type, Format format) {
+        Assert.requireNonNull(type, "type must not be null");
+
+        return this.dataType == type;
+    }
+
+    @Override
+    final EncodedParameter doEncode(T value) {
+        return doEncode(value, this.dataType);
+    }
+
+    @Override
+    final EncodedParameter doEncode(T value, KingbaseESTypeIdentifier dataType) {
+        Assert.requireNonNull(value, "value must not be null");
+
+        return create(FORMAT_TEXT, dataType, () -> ByteBufUtils.encode(this.byteBufAllocator, encodeToText(value)));
+    }
+
+    @Override
+    public final String encodeToText(T value) {
+        Assert.requireNonNull(value, "value must not be null");
+
+        return this.toTextEncoder.apply(value);
+    }
+
+    @Override
+    public final EncodedParameter encodeNull() {
+        return createNull(FORMAT_TEXT, this.dataType);
+    }
+
+    @Override
+    public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
+        return Collections.singleton(this.dataType);
+    }
+
+    @Override
+    public final KingbaseESTypeIdentifier getArrayDataType() {
+        return this.arrayDataType;
+    }
+
+}

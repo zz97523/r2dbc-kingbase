@@ -1,0 +1,217 @@
+/*
+ * Copyright 2017 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package io.r2dbc.kingbase;
+
+import com.ongres.scram.client.ScramClient;
+import io.r2dbc.kingbase.client.Client;
+import io.r2dbc.kingbase.client.TestClient;
+import io.r2dbc.kingbase.message.backend.AuthenticationCleartextPassword;
+import io.r2dbc.kingbase.message.backend.AuthenticationMD5Password;
+import io.r2dbc.kingbase.message.backend.AuthenticationOk;
+import io.r2dbc.kingbase.message.backend.AuthenticationSASL;
+import io.r2dbc.kingbase.message.backend.ErrorResponse;
+import io.r2dbc.kingbase.message.frontend.PasswordMessage;
+import io.r2dbc.kingbase.message.frontend.SASLInitialResponse;
+import io.r2dbc.kingbase.message.frontend.StartupMessage;
+import io.r2dbc.kingbase.util.ByteBufferUtils;
+import io.r2dbc.spi.R2dbcNonTransientResourceException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
+
+import java.util.Collections;
+
+import static com.ongres.scram.client.ScramClient.ChannelBinding.NO;
+import static com.ongres.scram.common.stringprep.StringPreparations.NO_PREPARATION;
+import static io.r2dbc.kingbase.util.TestByteBufAllocator.TEST;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+/**
+ * Unit tests for {@link KingbaseESConnectionFactory}.
+ */
+final class KingbaseESConnectionFactoryUnitTests {
+
+    @Test
+    void constructorNoClientFactory() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new KingbaseESConnectionFactory(null, KingbaseESConnectionConfiguration.builder()
+            .host("test-host")
+            .password("test-password")
+            .username("test-username")
+            .build()))
+            .withMessage("clientFactory must not be null");
+    }
+
+    @Test
+    void constructorNoConfiguration() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new KingbaseESConnectionFactory(null))
+            .withMessage("configuration must not be null");
+    }
+
+    @Test
+    void createAuthenticationMD5Password() {
+        // @formatter:off
+        Client client = TestClient.builder()
+            .window()
+                .expectRequest(new StartupMessage("test-application-name", "test-database", "test-username", Collections.emptyMap())).thenRespond(new AuthenticationMD5Password(TEST.buffer(4).writeInt(100)))
+                .expectRequest(new PasswordMessage("md55e9836cdb369d50e3bc7d127e88b4804")).thenRespond(AuthenticationOk.INSTANCE)
+                .done()
+            .build();
+        // @formatter:on
+
+        KingbaseESConnectionConfiguration configuration = KingbaseESConnectionConfiguration.builder()
+            .applicationName("test-application-name")
+            .database("test-database")
+            .host("test-host")
+            .username("test-username")
+            .password("test-password")
+            .build();
+
+        new KingbaseESConnectionFactory(c -> Mono.just(client), configuration)
+            .create()
+            .as(StepVerifier::create)
+            .expectNextCount(1)
+            .verifyComplete();
+    }
+
+    @ParameterizedTest(name = "{0} authentication uses the clear-text password protocol exchange")
+    @ValueSource(strings = {"LDAP", "RADIUS", "PAM", "BSD"})
+    void createExternalPasswordAuthentication(String authenticationMethod) {
+        // KingbaseES performs the external validation. The frontend protocol is
+        // the same clear-text password request for all four methods.
+        // @formatter:off
+        Client client = TestClient.builder()
+            .window()
+                .expectRequest(new StartupMessage("test-application-name", "test-database", "test-username", Collections.emptyMap())).thenRespond(AuthenticationCleartextPassword.INSTANCE)
+                .expectRequest(new PasswordMessage("test-password")).thenRespond(AuthenticationOk.INSTANCE)
+                .done()
+            .build();
+        // @formatter:on
+
+        KingbaseESConnectionConfiguration configuration = KingbaseESConnectionConfiguration.builder()
+            .applicationName("test-application-name")
+            .database("test-database")
+            .host("test-host")
+            .username("test-username")
+            .password("test-password")
+            .build();
+
+        new KingbaseESConnectionFactory(c -> Mono.just(client), configuration)
+            .create()
+            .as(StepVerifier::create)
+            .expectNextCount(1)
+            .verifyComplete();
+    }
+
+    @ParameterizedTest(name = "{0} authentication completes without a frontend authentication response")
+    @ValueSource(strings = {"trust", "ident", "peer", "cert"})
+    void createServerVerifiedAuthentication(String authenticationMethod) {
+        // trust, ident and peer are verified by KingbaseES. Certificate
+        // authentication is completed during the SSL handshake. All four
+        // paths therefore reach the frontend protocol as AuthenticationOk.
+        Client client = TestClient.builder()
+            .expectRequest(new StartupMessage("test-application-name", "test-database", "test-username", Collections.emptyMap())).thenRespond(AuthenticationOk.INSTANCE)
+            .build();
+
+        KingbaseESConnectionConfiguration configuration = KingbaseESConnectionConfiguration.builder()
+            .applicationName("test-application-name")
+            .database("test-database")
+            .host("test-host")
+            .username("test-username")
+            .build();
+
+        new KingbaseESConnectionFactory(c -> Mono.just(client), configuration)
+            .create()
+            .as(StepVerifier::create)
+            .expectNextCount(1)
+            .verifyComplete();
+    }
+
+    @Test
+    void createAuthenticationSASL() {
+        ScramClient scramClient = ScramClient
+            .channelBinding(NO)
+            .stringPreparation(NO_PREPARATION)
+            .selectMechanismBasedOnServerAdvertised("SCRAM-SHA-256")
+            .setup();
+
+        // @formatter:off
+        Client client = TestClient.builder()
+            .window()
+                .expectRequest(new StartupMessage("test-application-name", "test-database", "test-username", null)).thenRespond(new AuthenticationSASL(Collections.singletonList("SCRAM-SHA-256")))
+                .expectRequest(new SASLInitialResponse(ByteBufferUtils.encode(scramClient.scramSession("test-username").clientFirstMessage()), "SCRAM-SHA-256")).thenRespond(AuthenticationOk.INSTANCE)
+                .done()
+            .build();
+        // @formatter:on
+
+        KingbaseESConnectionConfiguration configuration = KingbaseESConnectionConfiguration.builder()
+            .applicationName("test-application-name")
+            .database("test-database")
+            .host("test-host")
+            .username("test-username")
+            .password("test-password")
+            .build();
+    }
+
+    @Test
+    void createError() {
+        // @formatter:off
+        Client client = TestClient.builder()
+            .window()
+                .expectRequest(new StartupMessage("test-application-name", "test-database", "test-username", null)).thenRespond(new ErrorResponse(Collections.emptyList()))
+                .done()
+            .build();
+        // @formatter:on
+
+        KingbaseESConnectionConfiguration configuration = KingbaseESConnectionConfiguration.builder()
+            .applicationName("test-application-name")
+            .database("test-database")
+            .host("test-host")
+            .username("test-username")
+            .password("test-password")
+            .build();
+
+        new KingbaseESConnectionFactory(c -> Mono.just(client), configuration).create()
+            .as(StepVerifier::create)
+            .verifyErrorMatches(R2dbcNonTransientResourceException.class::isInstance);
+    }
+
+    @Test
+    void getMetadata() {
+        // @formatter:off
+        Client client = TestClient.builder()
+            .window()
+                .expectRequest(new StartupMessage("test-application-name", "test-database", "test-username", null)).thenRespond(new AuthenticationMD5Password(TEST.buffer(4).writeInt(100)))
+                .expectRequest(new PasswordMessage("md55e9836cdb369d50e3bc7d127e88b4804")).thenRespond(AuthenticationOk.INSTANCE)
+                .done()
+            .build();
+        // @formatter:on
+
+        KingbaseESConnectionConfiguration configuration = KingbaseESConnectionConfiguration.builder()
+            .applicationName("test-application-name")
+            .database("test-database")
+            .host("test-host")
+            .username("test-username")
+            .password("test-password")
+            .build();
+
+        assertThat(new KingbaseESConnectionFactory(c -> Mono.just(client), configuration).getMetadata()).isNotNull();
+    }
+
+}

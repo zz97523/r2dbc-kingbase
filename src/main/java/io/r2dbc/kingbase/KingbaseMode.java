@@ -22,7 +22,7 @@ package io.r2dbc.kingbase;
  * R2DBC-Kingbase always speaks the PostgreSQL wire protocol. {@code KingbaseMode} selects which
  * SQL/type mapping layer sits above that protocol:
  * <ul>
- *   <li>{@link #POSTGRESQL} — PG-style {@code $n}, stock codecs</li>
+ *   <li>{@link #POSTGRESQL} — PostgreSQL-style {@code $n}, stock codecs</li>
  *   <li>{@link #MYSQL} — JDBC {@code ?} rewrite + MySQL-oriented codecs</li>
  *   <li>{@link #ORACLE} — JDBC/Oracle {@code ?}/{@code :name} rewrite + Oracle-oriented codecs</li>
  *   <li>{@link #SQLSERVER} — T-SQL {@code @name}/{@code ?} rewrite + SQL Server-oriented codecs</li>

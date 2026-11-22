@@ -20,19 +20,21 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.ByteBufUtil;
 import io.r2dbc.kingbase.KingbaseXml;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.CodecMetadata;
-import io.r2dbc.postgresql.codec.Json;
-import io.r2dbc.postgresql.codec.Point;
-import io.r2dbc.postgresql.codec.PostgresTypeIdentifier;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.Assert;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.CodecMetadata;
+import io.r2dbc.kingbase.codec.Json;
+import io.r2dbc.kingbase.codec.Point;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.Assert;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import reactor.core.publisher.Mono;
 import reactor.util.annotation.Nullable;
 
 import java.nio.charset.StandardCharsets;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -40,7 +42,7 @@ import java.util.List;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.encodeText;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.nullParameter;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.resolveBindOid;
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
 
 /** JSON, XML and geometric codecs whose OIDs can vary in KingbaseES MySQL mode. */
 final class KingbaseMysqlSpecialCodecs {
@@ -75,7 +77,7 @@ final class KingbaseMysqlSpecialCodecs {
         }
 
         @Override
-        public Iterable<PostgresTypeIdentifier> getDataTypes() {
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
             return identifiers(this.typeOids.oid("json"), this.typeOids.oid("jsonb"));
         }
 
@@ -197,11 +199,11 @@ final class KingbaseMysqlSpecialCodecs {
 
         @Override
         public Class<?> type() {
-            return String.class;
+            return KingbaseXml.class;
         }
 
         @Override
-        public Iterable<PostgresTypeIdentifier> getDataTypes() {
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
             return identifiers(this.typeOids.oid("xml"));
         }
 
@@ -262,7 +264,7 @@ final class KingbaseMysqlSpecialCodecs {
         }
 
         @Override
-        public Iterable<PostgresTypeIdentifier> getDataTypes() {
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
             return identifiers(this.typeOids.oid("point"));
         }
 
@@ -321,12 +323,68 @@ final class KingbaseMysqlSpecialCodecs {
         }
     }
 
-    private static Iterable<PostgresTypeIdentifier> identifiers(int... oids) {
-        List<PostgresTypeIdentifier> result = new ArrayList<>(oids.length);
+    /** CIDR uses its own OID; the stock InetAddress codec only recognizes INET. */
+    static final class CidrCodec implements Codec<InetAddress> {
+
+        private final KingbaseMysqlTypeOids typeOids;
+
+        CidrCodec(KingbaseMysqlTypeOids typeOids) {
+            this.typeOids = Assert.requireNonNull(typeOids, "typeOids must not be null");
+        }
+
+        @Override
+        public boolean canDecode(int dataType, Format format, Class<?> type) {
+            return format == Format.FORMAT_TEXT && this.typeOids.isCidr(dataType)
+                && (type == InetAddress.class || type == Object.class);
+        }
+
+        @Override
+        public @Nullable InetAddress decode(@Nullable ByteBuf buffer, int dataType, Format format,
+                                            Class<? extends InetAddress> type) {
+            if (buffer == null) {
+                return null;
+            }
+            String value = ByteBufUtils.decode(buffer);
+            int slash = value.indexOf('/');
+            try {
+                return InetAddress.getByName(slash < 0 ? value : value.substring(0, slash));
+            } catch (UnknownHostException e) {
+                throw new IllegalArgumentException("Cannot decode CIDR value '" + value + "'", e);
+            }
+        }
+
+        @Override
+        public boolean canEncode(Object value) {
+            return false;
+        }
+
+        @Override
+        public boolean canEncodeNull(Class<?> type) {
+            return false;
+        }
+
+        @Override
+        public EncodedParameter encode(Object value) {
+            throw new UnsupportedOperationException("Decode-only codec");
+        }
+
+        @Override
+        public EncodedParameter encode(Object value, int dataType) {
+            throw new UnsupportedOperationException("Decode-only codec");
+        }
+
+        @Override
+        public EncodedParameter encodeNull() {
+            throw new UnsupportedOperationException("Decode-only codec");
+        }
+    }
+
+    private static Iterable<KingbaseESTypeIdentifier> identifiers(int... oids) {
+        List<KingbaseESTypeIdentifier> result = new ArrayList<>(oids.length);
         for (int oid : oids) {
             if (oid > 0) {
                 boolean duplicate = false;
-                for (PostgresTypeIdentifier existing : result) {
+                for (KingbaseESTypeIdentifier existing : result) {
                     if (existing.getObjectId() == oid) {
                         duplicate = true;
                         break;

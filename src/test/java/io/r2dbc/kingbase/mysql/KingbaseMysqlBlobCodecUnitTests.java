@@ -16,10 +16,10 @@
 
 package io.r2dbc.kingbase.mysql;
 
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.DefaultCodecs;
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.DefaultCodecs;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import io.r2dbc.spi.Blob;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,8 +28,8 @@ import reactor.core.publisher.Flux;
 import java.nio.ByteBuffer;
 import java.util.List;
 
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
-import static io.r2dbc.postgresql.util.TestByteBufAllocator.TEST;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.util.TestByteBufAllocator.TEST;
 import static org.assertj.core.api.Assertions.assertThat;
 
 final class KingbaseMysqlBlobCodecUnitTests {
@@ -49,7 +49,7 @@ final class KingbaseMysqlBlobCodecUnitTests {
 
     @Test
     void shouldDecodeMysqlBlobTextAsDefaultByteBuffer() {
-        Object decoded = this.codecs.decode(payload(), PostgresqlObjectId.BYTEA.getObjectId(),
+        Object decoded = this.codecs.decode(payload(), KingbaseESObjectId.BYTEA.getObjectId(),
             FORMAT_TEXT, Object.class);
 
         assertThat(decoded).isInstanceOf(ByteBuffer.class);
@@ -59,7 +59,7 @@ final class KingbaseMysqlBlobCodecUnitTests {
     @Test
     void shouldKeepStringAsDefaultForVarchar() {
         Object decoded = this.codecs.decode(ByteBufUtils.encode(TEST, "kingbase"),
-            PostgresqlObjectId.VARCHAR.getObjectId(), FORMAT_TEXT, Object.class);
+            KingbaseESObjectId.VARCHAR.getObjectId(), FORMAT_TEXT, Object.class);
 
         assertThat(decoded).isEqualTo("kingbase");
     }
@@ -67,7 +67,7 @@ final class KingbaseMysqlBlobCodecUnitTests {
     @Test
     void shouldKeepNumberAsDefaultForSmallint() {
         Object decoded = this.codecs.decode(ByteBufUtils.encode(TEST, "7"),
-            PostgresqlObjectId.INT2.getObjectId(), FORMAT_TEXT, Object.class);
+            KingbaseESObjectId.INT2.getObjectId(), FORMAT_TEXT, Object.class);
 
         assertThat(decoded).isInstanceOf(Number.class);
         assertThat(((Number) decoded).intValue()).isEqualTo(7);
@@ -75,15 +75,22 @@ final class KingbaseMysqlBlobCodecUnitTests {
 
     @Test
     void shouldDecodeMysqlBlobTextAsByteArray() {
-        byte[] decoded = this.codecs.decode(payload(), PostgresqlObjectId.BYTEA.getObjectId(),
+        byte[] decoded = this.codecs.decode(payload(), KingbaseESObjectId.BYTEA.getObjectId(),
             FORMAT_TEXT, byte[].class);
 
         assertThat(decoded).containsExactly(EXPECTED);
     }
 
     @Test
+    void shouldDecodeEscapedBackslashOnlyOnce() {
+        byte[] decoded = KingbaseMysqlCodecSupport.decodeBinaryText("A\\\\B");
+
+        assertThat(decoded).containsExactly((byte) 'A', (byte) '\\', (byte) 'B');
+    }
+
+    @Test
     void shouldDecodeMysqlBlobTextAsBlob() {
-        Blob decoded = this.codecs.decode(payload(), PostgresqlObjectId.BYTEA.getObjectId(),
+        Blob decoded = this.codecs.decode(payload(), KingbaseESObjectId.BYTEA.getObjectId(),
             FORMAT_TEXT, Blob.class);
 
         List<ByteBuffer> chunks = Flux.from(decoded.stream()).collectList().block();

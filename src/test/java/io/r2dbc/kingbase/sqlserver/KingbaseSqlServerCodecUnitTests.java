@@ -18,10 +18,10 @@ package io.r2dbc.kingbase.sqlserver;
 
 import io.r2dbc.kingbase.KingbaseMoney;
 import io.r2dbc.kingbase.KingbaseXml;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.DefaultCodecs;
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.DefaultCodecs;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -34,9 +34,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static io.r2dbc.postgresql.client.ParameterAssert.assertThat;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
-import static io.r2dbc.postgresql.util.TestByteBufAllocator.TEST;
+import static io.r2dbc.kingbase.client.ParameterAssert.assertThat;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.util.TestByteBufAllocator.TEST;
 
 final class KingbaseSqlServerCodecUnitTests {
 
@@ -144,9 +144,9 @@ final class KingbaseSqlServerCodecUnitTests {
     @Test
     void shouldNotUseBooleanAsDefaultJavaTypeForOtherSqlServerTypes() {
         Object text = this.codecs.decode(ByteBufUtils.encode(TEST, "kingbase"),
-            PostgresqlObjectId.VARCHAR.getObjectId(), FORMAT_TEXT, Object.class);
+            KingbaseESObjectId.VARCHAR.getObjectId(), FORMAT_TEXT, Object.class);
         Object number = this.codecs.decode(ByteBufUtils.encode(TEST, "7"),
-            PostgresqlObjectId.INT4.getObjectId(), FORMAT_TEXT, Object.class);
+            KingbaseESObjectId.INT4.getObjectId(), FORMAT_TEXT, Object.class);
         Object unknownText = this.codecs.decode(ByteBufUtils.encode(TEST, "kingbase"),
             NVARCHAR, FORMAT_TEXT, Object.class);
         Object varchar = this.codecs.decode(ByteBufUtils.encode(TEST, "varcharbyte"),
@@ -238,16 +238,16 @@ final class KingbaseSqlServerCodecUnitTests {
 
     @Test
     void shouldKeepPgTimestampTemporalAndSqlServerMoneyOidWhenCatalogRowsAreLoadedLater() {
-        KingbaseSqlServerTypeOids typeOids = KingbaseSqlServerTypeOids.postgresqlDefaults();
+        KingbaseSqlServerTypeOids typeOids = KingbaseSqlServerTypeOids.protocolDefaults();
         typeOids.registerType("timestamp", ROWVERSION, "sys");
         typeOids.registerType("money", MONEY, "sys");
-        typeOids.registerType("timestamp", PostgresqlObjectId.TIMESTAMP.getObjectId(), "pg_catalog");
-        typeOids.registerType("money", PostgresqlObjectId.MONEY.getObjectId(), "pg_catalog");
+        typeOids.registerType("timestamp", KingbaseESObjectId.TIMESTAMP.getObjectId(), "pg_catalog");
+        typeOids.registerType("money", KingbaseESObjectId.MONEY.getObjectId(), "pg_catalog");
 
         org.assertj.core.api.Assertions.assertThat(typeOids.isRowVersion(ROWVERSION)).isTrue();
         org.assertj.core.api.Assertions.assertThat(typeOids.isTimestamp(ROWVERSION)).isFalse();
         org.assertj.core.api.Assertions.assertThat(typeOids.isTimestamp(
-            PostgresqlObjectId.TIMESTAMP.getObjectId())).isTrue();
+            KingbaseESObjectId.TIMESTAMP.getObjectId())).isTrue();
         org.assertj.core.api.Assertions.assertThat(typeOids.encodeMoney()).isEqualTo(MONEY);
     }
 }

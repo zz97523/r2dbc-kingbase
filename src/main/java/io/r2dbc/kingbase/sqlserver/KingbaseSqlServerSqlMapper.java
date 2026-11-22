@@ -17,7 +17,7 @@
 package io.r2dbc.kingbase.sqlserver;
 
 import io.r2dbc.kingbase.KingbaseSqlMapper;
-import io.r2dbc.postgresql.util.Assert;
+import io.r2dbc.kingbase.util.Assert;
 import javax.annotation.Nullable;
 
 import java.util.Collections;

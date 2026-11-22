@@ -16,12 +16,12 @@
 
 package io.r2dbc.kingbase.sqlserver;
 
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
 
 /**
  * Logical SQL Server-style types for Kingbase SQL Server mode on the <strong>PostgreSQL wire</strong>.
  * <p>
- * Default encode OIDs seed from stock {@link PostgresqlObjectId}; at connect time
+ * Default encode OIDs seed from stock {@link KingbaseESObjectId}; at connect time
  * {@link KingbaseSqlServerTypeOids} replaces them with OIDs from {@code pg_type} when Kingbase
  * exposes SQL Server-named types under non-standard OIDs.
  * <p>
@@ -30,46 +30,47 @@ import io.r2dbc.postgresql.codec.PostgresqlObjectId;
  */
 enum KingbaseSqlServerType {
 
-    TINYINT(PostgresqlObjectId.INT2),
-    SMALLINT(PostgresqlObjectId.INT2),
-    INT(PostgresqlObjectId.INT4),
-    BIGINT(PostgresqlObjectId.INT8),
+    TINYINT(KingbaseESObjectId.INT2),
+    SMALLINT(KingbaseESObjectId.INT2),
+    INT(KingbaseESObjectId.INT4),
+    BIGINT(KingbaseESObjectId.INT8),
     /** SQL Server {@code real} → 4-byte float. */
-    REAL(PostgresqlObjectId.FLOAT4),
+    REAL(KingbaseESObjectId.FLOAT4),
     /** SQL Server {@code float} → 8-byte double. */
-    FLOAT(PostgresqlObjectId.FLOAT8),
-    DECIMAL(PostgresqlObjectId.NUMERIC),
-    MONEY(PostgresqlObjectId.NUMERIC),
+    FLOAT(KingbaseESObjectId.FLOAT8),
+    DECIMAL(KingbaseESObjectId.NUMERIC),
+    MONEY(KingbaseESObjectId.NUMERIC),
     /**
-     * SQL Server {@code bit}; r2dbc-mssql encodes boolean as TINYINT 0/1 → INT2 on the PG wire.
+     * SQL Server {@code bit}; r2dbc-mssql encodes boolean as TINYINT 0/1 → INT2 on the PostgreSQL wire.
      */
-    BIT(PostgresqlObjectId.INT2),
-    BOOLEAN(PostgresqlObjectId.INT2),
-    DATE(PostgresqlObjectId.DATE),
-    TIME(PostgresqlObjectId.TIME),
-    DATETIME(PostgresqlObjectId.TIMESTAMP),
-    DATETIME2(PostgresqlObjectId.TIMESTAMP),
-    SMALLDATETIME(PostgresqlObjectId.TIMESTAMP),
-    DATETIMEOFFSET(PostgresqlObjectId.TIMESTAMPTZ),
-    CHAR(PostgresqlObjectId.BPCHAR),
-    VARCHAR(PostgresqlObjectId.VARCHAR),
-    NCHAR(PostgresqlObjectId.BPCHAR),
-    NVARCHAR(PostgresqlObjectId.VARCHAR),
-    TEXT(PostgresqlObjectId.TEXT),
-    NTEXT(PostgresqlObjectId.TEXT),
-    BINARY(PostgresqlObjectId.BYTEA),
-    VARBINARY(PostgresqlObjectId.BYTEA),
-    IMAGE(PostgresqlObjectId.BYTEA),
+    BIT(KingbaseESObjectId.INT2),
+    VARBIT(KingbaseESObjectId.VARBIT),
+    BOOLEAN(KingbaseESObjectId.INT2),
+    DATE(KingbaseESObjectId.DATE),
+    TIME(KingbaseESObjectId.TIME),
+    DATETIME(KingbaseESObjectId.TIMESTAMP),
+    DATETIME2(KingbaseESObjectId.TIMESTAMP),
+    SMALLDATETIME(KingbaseESObjectId.TIMESTAMP),
+    DATETIMEOFFSET(KingbaseESObjectId.TIMESTAMPTZ),
+    CHAR(KingbaseESObjectId.BPCHAR),
+    VARCHAR(KingbaseESObjectId.VARCHAR),
+    NCHAR(KingbaseESObjectId.BPCHAR),
+    NVARCHAR(KingbaseESObjectId.VARCHAR),
+    TEXT(KingbaseESObjectId.TEXT),
+    NTEXT(KingbaseESObjectId.TEXT),
+    BINARY(KingbaseESObjectId.BYTEA),
+    VARBINARY(KingbaseESObjectId.BYTEA),
+    IMAGE(KingbaseESObjectId.BYTEA),
     /** SQL Server {@code uniqueidentifier}. */
-    UNIQUEIDENTIFIER(PostgresqlObjectId.UUID),
+    UNIQUEIDENTIFIER(KingbaseESObjectId.UUID),
     /** SQL Server {@code timestamp}/{@code rowversion} (binary). */
-    ROWVERSION(PostgresqlObjectId.BYTEA),
+    ROWVERSION(KingbaseESObjectId.BYTEA),
     /** SQL Server {@code xml} represented as XML text on the PostgreSQL wire. */
-    XML(PostgresqlObjectId.XML);
+    XML(KingbaseESObjectId.XML);
 
-    private final PostgresqlObjectId oid;
+    private final KingbaseESObjectId oid;
 
-    KingbaseSqlServerType(PostgresqlObjectId oid) {
+    KingbaseSqlServerType(KingbaseESObjectId oid) {
         this.oid = oid;
     }
 
@@ -77,7 +78,7 @@ enum KingbaseSqlServerType {
         return this.oid.getObjectId();
     }
 
-    PostgresqlObjectId getOid() {
+    KingbaseESObjectId getOid() {
         return this.oid;
     }
 

@@ -16,8 +16,7 @@
 
 package io.r2dbc.kingbase;
 
-import io.r2dbc.postgresql.PostgresqlConnectionFactory;
-import io.r2dbc.postgresql.util.Assert;
+import io.r2dbc.kingbase.util.Assert;
 import io.r2dbc.spi.Connection;
 import io.r2dbc.spi.ConnectionFactory;
 import io.r2dbc.spi.ConnectionFactoryMetadata;
@@ -32,7 +31,7 @@ import reactor.core.publisher.Mono;
  */
 public final class KingbaseConnectionFactory implements ConnectionFactory {
 
-    private final PostgresqlConnectionFactory delegate;
+    private final KingbaseESConnectionFactory delegate;
 
     private final KingbaseConnectionConfiguration configuration;
 
@@ -43,7 +42,7 @@ public final class KingbaseConnectionFactory implements ConnectionFactory {
      */
     public KingbaseConnectionFactory(KingbaseConnectionConfiguration configuration) {
         this.configuration = Assert.requireNonNull(configuration, "configuration must not be null");
-        this.delegate = new PostgresqlConnectionFactory(configuration.asPostgresqlConfiguration());
+        this.delegate = new KingbaseESConnectionFactory(configuration.asKingbaseESConfiguration());
     }
 
     @Override

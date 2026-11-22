@@ -18,41 +18,44 @@ package io.r2dbc.kingbase.mysql;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.Assert;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.CodecMetadata;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.Assert;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import javax.annotation.Nullable;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
 
-import static io.r2dbc.postgresql.client.EncodedParameter.NULL_VALUE;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BOOL;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BPCHAR;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT2;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT4;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT8;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.NUMERIC;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TEXT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.VARCHAR;
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.client.EncodedParameter.NULL_VALUE;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BOOL;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BPCHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT2;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT4;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT8;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.NUMERIC;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TEXT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARCHAR;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
 /**
  * MySQL-oriented boolean codec for KingbaseES MySQL mode (aligned with r2dbc-mysql
  * {@code BooleanCodec}, not Kingbase JDBC).
  * <p>
- * Encodes as text {@code "1"}/{@code "0"} with OID {@code int2} (TINYINT stand-in on the PG wire).
+ * Encodes as text {@code "1"}/{@code "0"} with OID {@code int2} (TINYINT stand-in on the PostgreSQL wire).
  * Decodes numeric/text as nonzero → {@code true} (r2dbc-mysql text: {@code != '0'}).
  */
-final class KingbaseMysqlBooleanCodec implements Codec<Boolean> {
+final class KingbaseMysqlBooleanCodec implements Codec<Boolean>, CodecMetadata {
 
-    private static final Set<PostgresqlObjectId> DECODE_TYPES = EnumSet.of(
+    private static final Set<KingbaseESObjectId> DECODE_TYPES = EnumSet.of(
         BOOL, INT2, INT4, INT8, NUMERIC, TEXT, VARCHAR, BPCHAR
     );
 
@@ -61,12 +64,22 @@ final class KingbaseMysqlBooleanCodec implements Codec<Boolean> {
     private final KingbaseMysqlTypeOids typeOids;
 
     KingbaseMysqlBooleanCodec(ByteBufAllocator allocator) {
-        this(allocator, KingbaseMysqlTypeOids.postgresqlDefaults());
+        this(allocator, KingbaseMysqlTypeOids.protocolDefaults());
     }
 
     KingbaseMysqlBooleanCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
         this.allocator = Assert.requireNonNull(allocator, "allocator must not be null");
         this.typeOids = Assert.requireNonNull(typeOids, "typeOids must not be null");
+    }
+
+    @Override
+    public Class<?> type() {
+        return Boolean.class;
+    }
+
+    @Override
+    public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
+        return Collections.singleton((KingbaseESTypeIdentifier) () -> this.typeOids.encodeBoolean());
     }
 
     @Override
@@ -77,8 +90,8 @@ final class KingbaseMysqlBooleanCodec implements Codec<Boolean> {
         if (!(type == Boolean.class || type == Boolean.TYPE)) {
             return false;
         }
-        boolean known = PostgresqlObjectId.isValid(dataType)
-            && DECODE_TYPES.contains(PostgresqlObjectId.valueOf(dataType));
+        boolean known = KingbaseESObjectId.isValid(dataType)
+            && DECODE_TYPES.contains(KingbaseESObjectId.valueOf(dataType));
         return this.typeOids.canDecodeTextExtension(dataType, format,
             known || this.typeOids.isBoolean(dataType) || this.typeOids.isNumeric(dataType)
                 || this.typeOids.isBit(dataType) || this.typeOids.isText(dataType));
@@ -100,8 +113,8 @@ final class KingbaseMysqlBooleanCodec implements Codec<Boolean> {
             return null;
         }
 
-        if (format == FORMAT_BINARY && PostgresqlObjectId.isValid(dataType)) {
-            PostgresqlObjectId oid = PostgresqlObjectId.valueOf(dataType);
+        if (format == FORMAT_BINARY && KingbaseESObjectId.isValid(dataType)) {
+            KingbaseESObjectId oid = KingbaseESObjectId.valueOf(dataType);
             switch (oid) {
                 case BOOL:
                     return buffer.readBoolean();
@@ -158,12 +171,12 @@ final class KingbaseMysqlBooleanCodec implements Codec<Boolean> {
         Assert.requireNonNull(value, "value must not be null");
         boolean flag = (Boolean) value;
 
-        if (PostgresqlObjectId.isValid(dataType) && PostgresqlObjectId.valueOf(dataType) == BOOL) {
+        if (KingbaseESObjectId.isValid(dataType) && KingbaseESObjectId.valueOf(dataType) == BOOL) {
             return new EncodedParameter(FORMAT_TEXT, BOOL.getObjectId(),
                 Mono.fromSupplier(() -> ByteBufUtils.encode(this.allocator, flag ? "t" : "f")));
         }
 
-        // r2dbc-mysql encodes boolean as TINYINT 0/1 → INT2 on PG wire
+        // r2dbc-mysql encodes boolean as TINYINT 0/1 → INT2 on PostgreSQL wire
         int oid = dataType > 0 ? dataType : this.typeOids.encodeBoolean();
         return new EncodedParameter(FORMAT_TEXT, oid,
             Mono.fromSupplier(() -> ByteBufUtils.encode(this.allocator, flag ? "1" : "0")));

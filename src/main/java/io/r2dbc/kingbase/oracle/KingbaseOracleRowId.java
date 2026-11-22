@@ -20,7 +20,7 @@ import java.sql.RowId;
 import java.util.Arrays;
 
 /**
- * Simple {@link RowId} for Kingbase Oracle mode (PG-wire text/base64 payload).
+ * Simple {@link RowId} for Kingbase Oracle mode (PostgreSQL-wire text/base64 payload).
  */
 public final class KingbaseOracleRowId implements RowId {
 

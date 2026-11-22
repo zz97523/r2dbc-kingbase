@@ -19,14 +19,14 @@ package io.r2dbc.kingbase.oracle;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.ByteBufUtil;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.ArrayCodec;
-import io.r2dbc.postgresql.codec.ArrayCodecDelegate;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.CodecMetadata;
-import io.r2dbc.postgresql.codec.PostgresTypeIdentifier;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.ArrayCodec;
+import io.r2dbc.kingbase.codec.ArrayCodecDelegate;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.CodecMetadata;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import io.r2dbc.kingbase.KingbaseMoneyCodecSupport;
 import io.r2dbc.kingbase.KingbaseMoney;
 import io.r2dbc.kingbase.KingbaseXml;
@@ -48,7 +48,7 @@ import java.util.List;
 import java.util.function.Function;
 
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.encodeText;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
 /** JDBC-parity codecs for Oracle-mode special values and their SQL arrays. */
 final class KingbaseOracleSpecialCodecs {
@@ -244,7 +244,7 @@ final class KingbaseOracleSpecialCodecs {
         }
 
         @Override
-        public Iterable<PostgresTypeIdentifier> getDataTypes() {
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
             return Collections.singleton(identifier(this.typeOids.oid("xml")));
         }
 
@@ -273,7 +273,7 @@ final class KingbaseOracleSpecialCodecs {
         @Override
         public EncodedParameter encodeNull() {
             return new EncodedParameter(Format.FORMAT_BINARY, this.typeOids.oid("xml"),
-                io.r2dbc.postgresql.client.EncodedParameter.NULL_VALUE);
+                io.r2dbc.kingbase.client.EncodedParameter.NULL_VALUE);
         }
     }
 
@@ -312,7 +312,7 @@ final class KingbaseOracleSpecialCodecs {
         }
 
         @Override
-        public Iterable<PostgresTypeIdentifier> getDataTypes() {
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
             return Collections.singleton(identifier(this.typeOids.oid("money")));
         }
 
@@ -341,7 +341,7 @@ final class KingbaseOracleSpecialCodecs {
         @Override
         public EncodedParameter encodeNull() {
             return new EncodedParameter(Format.FORMAT_BINARY, this.typeOids.oid("money"),
-                io.r2dbc.postgresql.client.EncodedParameter.NULL_VALUE);
+                io.r2dbc.kingbase.client.EncodedParameter.NULL_VALUE);
         }
     }
 
@@ -376,7 +376,7 @@ final class KingbaseOracleSpecialCodecs {
         }
 
         @Override
-        public Iterable<PostgresTypeIdentifier> getDataTypes() {
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
             return Collections.singleton(identifier(this.typeOids.oid("cidr")));
         }
     }
@@ -403,8 +403,8 @@ final class KingbaseOracleSpecialCodecs {
         }
 
         @Override
-        public Iterable<PostgresTypeIdentifier> getDataTypes() {
-            List<PostgresTypeIdentifier> identifiers = new ArrayList<>();
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
+            List<KingbaseESTypeIdentifier> identifiers = new ArrayList<>();
             for (Integer oid : this.typeOids.genericObjectOids()) {
                 identifiers.add(identifier(oid));
             }
@@ -487,8 +487,8 @@ final class KingbaseOracleSpecialCodecs {
         }
 
         @Override
-        public Iterable<PostgresTypeIdentifier> getDataTypes() {
-            List<PostgresTypeIdentifier> identifiers = new ArrayList<>();
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
+            List<KingbaseESTypeIdentifier> identifiers = new ArrayList<>();
             for (Integer oid : this.typeOids.compositeOids()) {
                 identifiers.add(identifier(oid));
             }
@@ -670,7 +670,7 @@ final class KingbaseOracleSpecialCodecs {
         }
 
         @Override
-        public Iterable<PostgresTypeIdentifier> getDataTypes() {
+        public Iterable<KingbaseESTypeIdentifier> getDataTypes() {
             return Collections.singleton(identifier(this.scalarOid));
         }
 
@@ -680,18 +680,18 @@ final class KingbaseOracleSpecialCodecs {
         }
 
         @Override
-        public PostgresTypeIdentifier getArrayDataType() {
+        public KingbaseESTypeIdentifier getArrayDataType() {
             return identifier(this.arrayOid);
         }
 
         @Override
-        public T decode(ByteBuf buffer, PostgresTypeIdentifier dataType, Format format,
+        public T decode(ByteBuf buffer, KingbaseESTypeIdentifier dataType, Format format,
                         Class<? extends T> type) {
             return this.scalarCodec.decode(buffer, this.scalarOid, format, type);
         }
     }
 
-    private static PostgresTypeIdentifier identifier(int oid) {
+    private static KingbaseESTypeIdentifier identifier(int oid) {
         return () -> oid;
     }
 

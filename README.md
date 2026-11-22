@@ -1,6 +1,6 @@
-# PostgreSQL R2DBC Driver [![Java CI with Maven](https://github.com/pgjdbc/r2dbc-postgresql/workflows/Java%20CI%20with%20Maven/badge.svg?branch=main)](https://github.com/pgjdbc/r2dbc-postgresql/actions?query=workflow%3A%22Java+CI+with+Maven%22+branch%3Amain) [![Maven Central](https://maven-badges.herokuapp.com/maven-central/org.postgresql/r2dbc-postgresql/badge.svg)](https://maven-badges.herokuapp.com/maven-central/org.postgresql/r2dbc-postgresql)
+# KingbaseES R2DBC Driver
 
-This project contains the [PostgreSQL][p] implementation of the [R2DBC SPI][r].  This implementation is not intended to be used directly, but rather to be used as the backing implementation for a humane client library to delegate to.
+This project contains the KingbaseES implementation of the [R2DBC SPI][r]. It connects to KingbaseES through the PostgreSQL-compatible wire protocol and supports PostgreSQL, MySQL, Oracle, and SQL Server compatibility modes.
 
 This driver provides the following features:
 
@@ -16,8 +16,8 @@ This driver provides the following features:
 * Execution of prepared statements with bindings
 * Execution of batch statements without bindings
 * Read and write support for a majority of data types (see [Data Type Mapping](#data-type-mapping) for details)
-* Fetching of `REFCURSOR` using `io.r2dbc.postgresql.api.RefCursor`
-* Extension points to register `Codec`s to handle additional PostgreSQL data types
+* Fetching of `REFCURSOR` using `io.r2dbc.kingbase.api.RefCursor`
+* Extension points to register `Codec`s to handle additional KingbaseES data types
 
 Next steps:
 
@@ -32,12 +32,12 @@ This project is governed by the [Code of Conduct](.github/CODE_OF_CONDUCT.adoc).
 
 ## Getting Started
 
-Here is a quick teaser of how to use R2DBC PostgreSQL in Java:
+Here is a quick example of how to use R2DBC KingbaseES in Java:
 
 **URL Connection Factory Discovery**
 
 ```java
-ConnectionFactory connectionFactory = ConnectionFactories.get("r2dbc:postgresql://<host>:5432/<database>");
+ConnectionFactory connectionFactory = ConnectionFactories.get("r2dbc:kingbase://<host>:5432/<database>");
 
 Publisher<? extends Connection> connectionPublisher = connectionFactory.create();
 ```
@@ -50,7 +50,7 @@ options.put("lock_timeout", "10s");
 options.put("statement_timeout", "5m");
 
 ConnectionFactory connectionFactory = ConnectionFactories.get(ConnectionFactoryOptions.builder()
-   .option(DRIVER, "postgresql")
+   .option(DRIVER, "kingbase")
    .option(HOST, "...")
    .option(PORT, 5432)  // optional, defaults to 5432
    .option(USER, "...")
@@ -70,14 +70,14 @@ Mono<Connection> connectionMono = Mono.from(connectionFactory.create());
 | Option            | Description
 | ----------------- | -----------
 | `ssl`             | Enables SSL usage (`SSLMode.VERIFY_FULL`).
-| `driver`          | Must be `postgresql`.
+| `driver`          | Must be `kingbase`.
 | `host`            | Server hostname to connect to.
 | `port`            | Server port to connect to.  Defaults to `5432`. _(Optional)_
 | `socket`          | Unix Domain Socket path to connect to as alternative to TCP. _(Optional)_
 | `username`        | Login username.
 | `password`        | Login password. _(Optional when using TLS Certificate authentication)_
 | `database`        | Database to select. _(Optional)_
-| `applicationName` | The name of the application connecting to the database.  Defaults to `r2dbc-postgresql`. _(Optional)_
+| `applicationName` | The name of the application connecting to the database.  Defaults to `r2dbc-kingbase`. _(Optional)_
 | `autodetectExtensions` | Whether to auto-detect and register `Extension`s from the class path.  Defaults to `true`. _(Optional)_
 | `compatibilityMode` | Enable compatibility mode for cursored fetching. Required when using newer pgpool versions. Defaults to `false`. _(Optional)_
 | `errorResponseLogLevel` | Log level for error responses. Any of `OFF`, `DEBUG`, `INFO`, `WARN` or `ERROR`  Defaults to `DEBUG`. _(Optional)_
@@ -108,7 +108,7 @@ Optional)_
 Map<String, String> options = new HashMap<>();
 options.put("lock_timeout", "10s");
 
-PostgresqlConnectionFactory connectionFactory = new PostgresqlConnectionFactory(PostgresqlConnectionConfiguration.builder()
+KingbaseESConnectionFactory connectionFactory = new KingbaseESConnectionFactory(KingbaseESConnectionConfiguration.builder()
     .host("...")
     .port(5432)  // optional, defaults to 5432
     .username("...")
@@ -141,12 +141,12 @@ Binding also allowed positional index (zero-based) references.  The parameter in
 
 ### Maven configuration
 
-Artifacts can be found on [Maven Central](https://search.maven.org/search?q=r2dbc-postgresql).
+Use the KingbaseES driver artifact with the following Maven coordinates:
 
 ```xml
 <dependency>
-  <groupId>org.postgresql</groupId>
-  <artifactId>r2dbc-postgresql</artifactId>
+  <groupId>io.r2dbc.kingbase</groupId>
+  <artifactId>r2dbc-kingbase</artifactId>
   <version>${version}</version>
 </dependency>
 ```
@@ -155,8 +155,8 @@ If you'd rather like the latest snapshots of the upcoming major version, use our
 
 ```xml
 <dependency>
-  <groupId>org.postgresql</groupId>
-  <artifactId>r2dbc-postgresql</artifactId>
+  <groupId>io.r2dbc.kingbase</groupId>
+  <artifactId>r2dbc-kingbase</artifactId>
   <version>${version}.BUILD-SNAPSHOT</version>
 </dependency>
 
@@ -169,10 +169,10 @@ If you'd rather like the latest snapshots of the upcoming major version, use our
 
 ## Cursors
 
-R2DBC Postgres supports both, the [simple](https://www.postgresql.org/docs/current/protocol-flow.html#id-1.10.5.7.4)
+R2DBC KingbaseES supports both, the [simple](https://www.postgresql.org/docs/current/protocol-flow.html#id-1.10.5.7.4)
 and [extended](https://www.postgresql.org/docs/current/protocol-flow.html#PROTOCOL-FLOW-EXT-QUERY) message flow.
 
-Cursored fetching is activated by configuring a `fetchSize`. Postgres cursors are valid for the duration of a transaction. R2DBC can use cursors in auto-commit mode (`Execute` and `Flush`) to not
+Cursored fetching is activated by configuring a `fetchSize`. KingbaseES cursors are valid for the duration of a transaction. R2DBC can use cursors in auto-commit mode (`Execute` and `Flush`) to not
 require an explicit transaction (`BEGIN…COMMIT/ROLLBACK`). Newer pgpool versions don't support this feature. To work around this limitation, either use explicit transactions when configuring a fetch
 size or enable compatibility mode. Compatibility mode avoids cursors in auto-commit mode (`Execute` with no limit + `Sync`). Cursors in a transaction use `Execute` (with fetch size as limit) + `Sync`
 as message flow.
@@ -183,26 +183,26 @@ Listen and Notify provide a simple form of signal or inter-process communication
 sender (notify) and the receiver (listen). The following example uses two connections to illustrate how they work together:
 
 ```java
-PostgresqlConnection sender= …;
-        PostgresqlConnection receiver= …;
+KingbaseESConnection sender= …;
+        KingbaseESConnection receiver= …;
 
 Flux<Notification> listen = receiver.createStatement("LISTEN mymessage")
                                 .execute()
-                                .flatMap(PostgresqlResult::getRowsUpdated)
+                                .flatMap(KingbaseESResult::getRowsUpdated)
         .thenMany(receiver.getNotifications());
 
         Mono<Void> notify=sender.createStatement("NOTIFY mymessage, 'Hello World'")
         .execute()
-        .flatMap(PostgresqlResult::getRowsUpdated)
+        .flatMap(KingbaseESResult::getRowsUpdated)
         .then();
-```
+```                                                                                                                       
 
 Upon subscription, the first connection enters listen mode and publishes incoming `Notification`s as `Flux`. The second connection broadcasts a notification to the `mymessage` channel upon
 subscription.
 
 ## Transaction Definitions
 
-Postgres supports additional options when starting a transaction. In particular, the following options can be specified:
+KingbaseES supports additional options when starting a transaction. In particular, the following options can be specified:
 
 * Isolation Level (`isolationLevel`) (reset after the transaction to previous value)
 * Transaction Mutability (`readOnly`)
@@ -211,9 +211,9 @@ Postgres supports additional options when starting a transaction. In particular,
 These options can be specified upon transaction begin to start the transaction and apply options in a single command roundtrip:
 
 ```java
-PostgresqlConnection connection= …;
+KingbaseESConnection connection= …;
 
-        connection.beginTransaction(PostgresTransactionDefinition.from(IsolationLevel.SERIALIZABLE).readOnly().notDeferrable());
+        connection.beginTransaction(KingbaseESTransactionDefinition.from(IsolationLevel.SERIALIZABLE).readOnly().notDeferrable());
 ```
 
 See also: https://www.postgresql.org/docs/current/sql-begin.html
@@ -221,7 +221,7 @@ See also: https://www.postgresql.org/docs/current/sql-begin.html
 ## JSON/JSONB support
 
 PostgreSQL supports JSON by storing values in `JSON`/`JSONB` columns. These values can be consumed and written using the regular R2DBC SPI and by using driver-specific extensions with
-the `io.r2dbc.postgresql.codec.Json` type.
+the `io.r2dbc.kingbase.codec.Json` type.
 
 You can choose from two approaches:
 
@@ -270,7 +270,7 @@ connection.createStatement("SELECT my_json FROM my_table")
 
 The following types are supported for JSON exchange:
 
-* `io.r2dbc.postgresql.codec.Json`
+* `io.r2dbc.kingbase.codec.Json`
 * `ByteBuf` (must be released after usage to avoid memory leaks)
 * `ByteBuffer`
 * `byte[]`
@@ -292,17 +292,17 @@ If you want to send individual `String`-values in a CITEXT-compatible way, then 
 
 ```java
 connection.createStatement("SELECT ci FROM test WHERE ci = $1")
-            .bind("$1", Parameters.in(PostgresqlObjectId.UNSPECIFIED, "Hello"))
+            .bind("$1", Parameters.in(KingbaseESObjectId.UNSPECIFIED, "Hello"))
             .execute();
 ```
 
-If you do not have control over the created SQL or you want to send all `String` values in a CITEXT-compatible way, then you can customize the driver configuration by registering a `StringCodec` to send `String` values with the `UNSPECIFIED` OID to let Postgres infer the value type from the provided values:
+If you do not have control over the created SQL or you want to send all `String` values in a CITEXT-compatible way, then you can customize the driver configuration by registering a `StringCodec` to send `String` values with the `UNSPECIFIED` OID to let KingbaseES infer the value type from the provided values:
                       
 ```java
-Builder builder = PostgresqlConnectionConfiguration.builder();
+Builder builder = KingbaseESConnectionConfiguration.builder();
 
 builder.codecRegistrar((connection, allocator, registry) -> {
-    registry.addFirst(new StringCodec(allocator, PostgresqlObjectId.UNSPECIFIED, PostgresqlObjectId.VARCHAR_ARRAY));
+    registry.addFirst(new StringCodec(allocator, KingbaseESObjectId.UNSPECIFIED, KingbaseESObjectId.VARCHAR_ARRAY));
     return Mono.empty();
 });
 ```
@@ -319,7 +319,7 @@ Since cursors are stateful, they must be closed once they are no longer in use.
 connection.createStatement("SELECT show_cities_multiple()").execute()
     .flatMap(result -> result.map((row, rowMetadata) -> row.get(0, RefCursor.class)))
     .flatMap(cursor -> {
-        Mono<PostgresResult> data = cursor.fetch()
+        Mono<KingbaseESResult> data = cursor.fetch()
             .flatMap(…)
             .then(rc.close());
         return data;
@@ -334,7 +334,7 @@ In PostgreSQL, logical decoding is implemented by decoding the contents of the w
 
 Consuming the replication stream is a four-step process:
 
-1. Obtain a replication connection via `PostgresqlConnectionFactory.replication()`.
+1. Obtain a replication connection via `KingbaseESConnectionFactory.replication()`.
 2. Create a replication slot (physical/logical).
 3. Initiate replication using the replication slot.
 4. Once the replication stream is set up, you can consume and map the binary data using `ReplicationStream.map(…)`.
@@ -344,7 +344,7 @@ On application shutdown, `close()` the `ReplicationStream`.
 Note that a connection is busy once the replication is active and a connection can have at most one active replication stream.  
 
 ```java
-Mono<PostgresqlReplicationConnection> replicationMono = connectionFactory.replication();
+Mono<KingbaseESReplicationConnection> replicationMono = connectionFactory.replication();
 
 // later:
 ReplicationSlotRequest request = ReplicationSlotRequest.logical()
@@ -367,11 +367,11 @@ Flux<T> replicationStream = replicationConnection.startReplication(replicationRe
 });
 ```
 
-## Postgres Enum Types
+## KingbaseES Enum Types
 
-Applications may make use of Postgres enumerated types by using `EnumCodec` to map custom types to Java `enum` types. 
-`EnumCodec` requires the Postgres OID and the Java to map enum values to the Postgres protocol and to materialize Enum instances from Postgres results. 
-You can configure a `CodecRegistrar` through `EnumCodec.builder()` for one or more enumeration type mappings. Make sure to use different Java enum types otherwise the driver is not able to distinguish between Postgres OIDs. 
+Applications may make use of KingbaseES enumerated types by using `EnumCodec` to map custom types to Java `enum` types. 
+`EnumCodec` requires the KingbaseES OID and the Java to map enum values to the KingbaseES protocol and to materialize Enum instances from KingbaseES results. 
+You can configure a `CodecRegistrar` through `EnumCodec.builder()` for one or more enumeration type mappings. Make sure to use different Java enum types otherwise the driver is not able to distinguish between KingbaseES OIDs. 
 
 Example:
 
@@ -392,7 +392,7 @@ enum MyEnumType {
 **Codec Registration:**
 
 ```java
-PostgresqlConnectionConfiguration.builder()
+KingbaseESConnectionConfiguration.builder()
         .codecRegistrar(EnumCodec.builder().withEnum("my_enum",MyEnumType.class).build());
 ```
 
@@ -402,7 +402,7 @@ When available, the driver registers also an array variant of the codec.
 
 This reference table shows the type mapping between [PostgreSQL][p] and Java data types:
 
-| PostgreSQL Type                                 | Supported Data Type                                                                                                                           |
+| PostgreSQL Type                                 | Supported Data Type                                                                                                                           | 
 |:------------------------------------------------|:----------------------------------------------------------------------------------------------------------------------------------------------|
 | [`bigint`][psql-bigint-ref]                     | [**`Long`**][java-long-ref], [`Boolean`][java-boolean-ref], [`Byte`][java-byte-ref], [`Short`][java-short-ref], [`Integer`][java-integer-ref], [`BigDecimal`][java-bigdecimal-ref], [`BigInteger`][java-biginteger-ref] |
 | [`bit`][psql-bit-ref]                           | Not yet supported.|
@@ -561,23 +561,23 @@ This driver accepts the following extensions:
 
 * `CodecRegistrar` to contribute `Codec`s for PostgreSQL ObjectIDs. 
 
-Extensions can be registered programmatically using `PostgresConnectionConfiguration` or discovered using Java's `ServiceLoader` mechanism (from `META-INF/services/io.r2dbc.postgresql.extension.Extension`).
+Extensions can be registered programmatically using `KingbaseESConnectionConfiguration` or discovered using Java's `ServiceLoader` mechanism (from `META-INF/services/io.r2dbc.kingbase.extension.Extension`).
 
-The driver ships with built-in dynamic codecs (e.g. `hstore`, PostGIS `geometry`) that are registered during the connection handshake depending on their availability while connecting. Note that Postgres extensions registered after a connection was established require a reconnect to initialize the codec. 
+The driver ships with built-in dynamic codecs (e.g. `hstore`, PostGIS `geometry`) that are registered during the connection handshake depending on their availability while connecting. Note that KingbaseES extensions registered after a connection was established require a reconnect to initialize the codec. 
 
 ## Logging
 If SL4J is on the classpath, it will be used. Otherwise, there are two possible fallbacks: Console or `java.util.logging.Logger`). By default, the Console fallback is used. To use the JDK loggers, set the `reactor.logging.fallback` System property to `JDK`.
 
 Logging facilities:
 
-* Driver Logging (`io.r2dbc.postgresql`)
-* Query Logging (`io.r2dbc.postgresql.QUERY` on `DEBUG` level)
-* Parameters' values Logging (`io.r2dbc.postgresql.PARAM` on `DEBUG` level)
-* Transport Logging (`io.r2dbc.postgresql.client`)
+* Driver Logging (`io.r2dbc.kingbase`)
+* Query Logging (`io.r2dbc.kingbase.QUERY` on `DEBUG` level)
+* Parameters' values Logging (`io.r2dbc.kingbase.PARAM` on `DEBUG` level)
+* Transport Logging (`io.r2dbc.kingbase.client`)
     * `DEBUG` enables `Message` exchange logging
     * `TRACE` enables traffic logging
     
-Logging that is associated with a connection reports the logical connection id (`cid`) which is a driver-local connection counter and the Postgres Process Id (`pid`) once the connection handshake finishes.
+Logging that is associated with a connection reports the logical connection id (`cid`) which is a driver-local connection counter and the KingbaseES Process Id (`pid`) once the connection handshake finishes.
     
 ## Getting Help
 
@@ -588,23 +588,23 @@ Having trouble with R2DBC? We'd love to help!
 * Ask a question - we monitor [stackoverflow.com](https://stackoverflow.com) for questions
   tagged with [`r2dbc`](https://stackoverflow.com/tags/r2dbc). 
   You can also chat with the community on [Gitter](https://gitter.im/r2dbc/r2dbc).
-* Report bugs with R2DBC PostgreSQL at [github.com/pgjdbc/r2dbc-postgresql/issues](https://github.com/pgjdbc/r2dbc-postgresql/issues).
+* Report bugs with R2DBC KingbaseES at the [project issue tracker](https://github.com/zz97523/r2dbc-kingbase/issues).
 
 ## Reporting Issues
 
 R2DBC uses GitHub as issue tracking system to record bugs and feature requests. 
 If you want to raise an issue, please follow the recommendations below:
 
-* Before you log a bug, please search the [issue tracker](https://github.com/pgjdbc/r2dbc-postgresql/issues) to see if someone has already reported the problem.
-* If the issue doesn't already exist, [create a new issue](https://github.com/pgjdbc/r2dbc-postgresql/issues/new).
-* Please provide as much information as possible with the issue report, we like to know the version of R2DBC PostgreSQL that you are using and JVM version.
+* Before you log a bug, please search the [issue tracker](https://github.com/zz97523/r2dbc-kingbase/issues) to see if someone has already reported the problem.
+* If the issue doesn't already exist, [create a new issue](https://github.com/zz97523/r2dbc-kingbase/issues/new).
+* Please provide as much information as possible with the issue report, including the R2DBC KingbaseES version and JVM version.
 * If you need to paste code, or include a stack trace use Markdown ``` escapes before and after your text.
 * If possible try to create a test-case or project that replicates the issue. 
 Attach a link to your code or a compressed file containing your code.
 
 ## Building from Source
 
-You don't need to build from source to use R2DBC PostgreSQL (binaries in Maven Central), but if you want to try out the latest and greatest, R2DBC PostgreSQL can be easily built with the
+You don't need to build from source to use R2DBC KingbaseES, but if you want to try the latest source, R2DBC KingbaseES can be built with the
 [maven wrapper](https://github.com/takari/maven-wrapper). You also need JDK 1.8 and Docker to run integration tests.
 
 ```bash

@@ -18,10 +18,10 @@ package io.r2dbc.kingbase.oracle;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -45,8 +45,9 @@ import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.AbstractOracle
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.encodeText;
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.nullParameter;
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.resolveBindOid;
-import static io.r2dbc.kingbase.oracle.KingbaseOracleTypeOids.equalsPg;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TIMETZ;
+import static io.r2dbc.kingbase.oracle.KingbaseOracleTypeOids.equalsProtocolType;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIME;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIMETZ;
 
 /**
  * Temporal codecs for Kingbase Oracle mode.
@@ -112,7 +113,7 @@ final class KingbaseOracleTemporalCodecs {
     }
 
     /**
-     * Parse PG/Kingbase/Oracle text dates and timestamps.
+     * Parse PostgreSQL/Kingbase/Oracle text dates and timestamps.
      */
     static LocalDateTime parseLocalDateTime(String raw) {
         String text = raw.trim();
@@ -380,7 +381,8 @@ final class KingbaseOracleTemporalCodecs {
     static final class LocalTimeCodec extends AbstractOracleCodec<LocalTime> {
 
         LocalTimeCodec(ByteBufAllocator allocator, KingbaseOracleTypeOids typeOids) {
-            super(allocator, LocalTime.class, KingbaseOracleType.TIME, typeOids);
+            // Oracle drivers bind LocalTime as TIMESTAMP using the fixed epoch date.
+            super(allocator, LocalTime.class, KingbaseOracleType.TIMESTAMP, typeOids);
         }
 
         @Override
@@ -402,18 +404,25 @@ final class KingbaseOracleTemporalCodecs {
 
         @Override
         public EncodedParameter encode(Object value) {
-            return encode(value, this.typeOids.encodeTime());
+            return encode(value, this.typeOids.encodeTimestamp());
         }
 
         @Override
         public EncodedParameter encode(Object value, int dataType) {
-            int oid = resolveBindOid(dataType, this.typeOids.encodeTime());
-            return encodeText(this.allocator, oid, value.toString());
+            LocalTime time = (LocalTime) value;
+            int oid = resolveBindOid(dataType, this.typeOids.encodeTimestamp());
+            String typeName = this.typeOids.name(oid);
+            if (equalsProtocolType(oid, TIME) || equalsProtocolType(oid, TIMETZ)
+                || "time".equals(typeName) || "timetz".equals(typeName)) {
+                return encodeText(this.allocator, oid, time.toString());
+            }
+            String timestamp = LocalDate.of(1970, 1, 1).atTime(time).toString().replace('T', ' ');
+            return encodeText(this.allocator, oid, timestamp);
         }
     }
 
     /**
-     * {@link OffsetTime} over PG wire ({@code TIME WITH TIME ZONE} / {@code timetz}).
+     * {@link OffsetTime} over PostgreSQL wire ({@code TIME WITH TIME ZONE} / {@code timetz}).
      */
     static final class OffsetTimeCodec extends AbstractOracleCodec<OffsetTime> {
 
@@ -442,7 +451,7 @@ final class KingbaseOracleTemporalCodecs {
         public EncodedParameter encode(Object value, int dataType) {
             OffsetTime ot = (OffsetTime) value;
             int oid = resolveBindOid(dataType, this.typeOids.encodeTime());
-            if (equalsPg(oid, TIMETZ) || equalsPg(dataType, TIMETZ)) {
+            if (equalsProtocolType(oid, TIMETZ) || equalsProtocolType(dataType, TIMETZ)) {
                 return encodeText(this.allocator, oid, ot.toString());
             }
             LocalTime local = ot.withOffsetSameInstant(ZoneOffset.UTC).toLocalTime();

@@ -18,9 +18,9 @@ package io.r2dbc.kingbase.mysql;
 
 import io.netty.buffer.ByteBufAllocator;
 import io.r2dbc.kingbase.KingbaseTypedArrayCodec;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.Json;
-import io.r2dbc.postgresql.codec.Point;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.Json;
+import io.r2dbc.kingbase.codec.Point;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -45,12 +45,12 @@ final class KingbaseMysqlCodecs {
     }
 
     static List<Codec<?>> create(ByteBufAllocator allocator) {
-        return create(allocator, KingbaseMysqlTypeOids.postgresqlDefaults());
+        return create(allocator, KingbaseMysqlTypeOids.protocolDefaults());
     }
 
     /**
      * @param allocator buffer allocator
-     * @param typeOids  Kingbase/PG type OID catalog for this connection
+     * @param typeOids  Kingbase/PostgreSQL type OID catalog for this connection
      * @return codec list in lookup priority order (index 0 = highest)
      */
     static List<Codec<?>> create(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
@@ -75,10 +75,13 @@ final class KingbaseMysqlCodecs {
             new KingbaseMysqlSpecialCodecs.XmlCodec(allocator, typeOids);
         KingbaseMysqlSpecialCodecs.PointCodec point =
             new KingbaseMysqlSpecialCodecs.PointCodec(allocator, typeOids);
+        KingbaseMysqlSpecialCodecs.CidrCodec cidr =
+            new KingbaseMysqlSpecialCodecs.CidrCodec(typeOids);
         codecs.add(json);
         codecs.add(jsonString);
         codecs.add(xml);
         codecs.add(point);
+        codecs.add(cidr);
         codecs.add(new KingbaseMysqlTextBinaryCodecs.StringCodec(allocator, typeOids));
         codecs.add(rowId);
         codecs.add(new KingbaseMysqlTextBinaryCodecs.EnumCodec(allocator, typeOids));
@@ -87,21 +90,21 @@ final class KingbaseMysqlCodecs {
         codecs.add(new KingbaseMysqlTextBinaryCodecs.ByteBufferCodec(allocator, typeOids));
 
         addArray(codecs, allocator, typeOids, "money", money, Double.class,
-            value -> io.r2dbc.postgresql.codec.ArrayCodec.escapeArrayElement(value.toString()), true);
+            value -> io.r2dbc.kingbase.codec.ArrayCodec.escapeArrayElement(value.toString()), true);
         addArray(codecs, allocator, typeOids, "rowid", rowId, java.sql.RowId.class,
-            value -> io.r2dbc.postgresql.codec.ArrayCodec.escapeArrayElement(value.toString()), true);
+            value -> io.r2dbc.kingbase.codec.ArrayCodec.escapeArrayElement(value.toString()), true);
         addArray(codecs, allocator, typeOids, "jsonb", json, Json.class,
-            value -> io.r2dbc.postgresql.codec.ArrayCodec.escapeArrayElement(value.asString()), true);
+            value -> io.r2dbc.kingbase.codec.ArrayCodec.escapeArrayElement(value.asString()), true);
         addArray(codecs, allocator, typeOids, "json", json, Json.class,
-            value -> io.r2dbc.postgresql.codec.ArrayCodec.escapeArrayElement(value.asString()), false);
+            value -> io.r2dbc.kingbase.codec.ArrayCodec.escapeArrayElement(value.asString()), false);
         addArray(codecs, allocator, typeOids, "jsonb", jsonString, String.class,
-            io.r2dbc.postgresql.codec.ArrayCodec::escapeArrayElement, false);
+            io.r2dbc.kingbase.codec.ArrayCodec::escapeArrayElement, false);
         addArray(codecs, allocator, typeOids, "json", jsonString, String.class,
-            io.r2dbc.postgresql.codec.ArrayCodec::escapeArrayElement, false);
+            io.r2dbc.kingbase.codec.ArrayCodec::escapeArrayElement, false);
         addArray(codecs, allocator, typeOids, "xml", xml, String.class,
-            io.r2dbc.postgresql.codec.ArrayCodec::escapeArrayElement, false);
+            io.r2dbc.kingbase.codec.ArrayCodec::escapeArrayElement, false);
         addArray(codecs, allocator, typeOids, "point", point, Point.class,
-            value -> io.r2dbc.postgresql.codec.ArrayCodec.escapeArrayElement(value.toString()), true);
+            value -> io.r2dbc.kingbase.codec.ArrayCodec.escapeArrayElement(value.toString()), true);
 
         KingbaseMysqlNumericCodecs.IntegerCodec integer =
             new KingbaseMysqlNumericCodecs.IntegerCodec(allocator, typeOids);
@@ -146,21 +149,21 @@ final class KingbaseMysqlCodecs {
         addArrays(codecs, allocator, typeOids, decimal, BigDecimal.class, value -> value.toPlainString(), true,
             "decimal", "numeric");
         addArrays(codecs, allocator, typeOids, date, LocalDate.class,
-            value -> io.r2dbc.postgresql.codec.ArrayCodec.escapeArrayElement(value.toString()), true, "date");
+            value -> io.r2dbc.kingbase.codec.ArrayCodec.escapeArrayElement(value.toString()), true, "date");
         addArrays(codecs, allocator, typeOids, time, LocalTime.class,
-            value -> io.r2dbc.postgresql.codec.ArrayCodec.escapeArrayElement(value.toString()), true, "time");
+            value -> io.r2dbc.kingbase.codec.ArrayCodec.escapeArrayElement(value.toString()), true, "time");
         addArrays(codecs, allocator, typeOids, dateTime, LocalDateTime.class,
-            value -> io.r2dbc.postgresql.codec.ArrayCodec.escapeArrayElement(value.toString()), true,
+            value -> io.r2dbc.kingbase.codec.ArrayCodec.escapeArrayElement(value.toString()), true,
             "datetime", "timestamp");
         addArrays(codecs, allocator, typeOids, year, Year.class,
-            value -> io.r2dbc.postgresql.codec.ArrayCodec.escapeArrayElement(value.toString()), true, "year");
+            value -> io.r2dbc.kingbase.codec.ArrayCodec.escapeArrayElement(value.toString()), true, "year");
         addArrays(codecs, allocator, typeOids, bool, Boolean.class, value -> value ? "1" : "0", true,
             "bit", "bool", "boolean");
         addArrays(codecs, allocator, typeOids, string, String.class,
-            io.r2dbc.postgresql.codec.ArrayCodec::escapeArrayElement, true,
+            io.r2dbc.kingbase.codec.ArrayCodec::escapeArrayElement, true,
             "varchar", "text", "tinytext", "mediumtext", "longtext", "bpcharbyte", "varcharbyte");
         addArrays(codecs, allocator, typeOids, binary, byte[].class,
-            value -> io.r2dbc.postgresql.codec.ArrayCodec.escapeArrayElement("\\x"
+            value -> io.r2dbc.kingbase.codec.ArrayCodec.escapeArrayElement("\\x"
                 + io.netty.buffer.ByteBufUtil.hexDump(value)), true, "varbinary", "binary");
 
         return Collections.unmodifiableList(codecs);

@@ -20,10 +20,10 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import io.r2dbc.spi.Blob;
 import io.r2dbc.spi.Clob;
 import reactor.core.publisher.Flux;
@@ -34,11 +34,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BYTEA;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BYTEA;
 import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.resolveBindOid;
-import static io.r2dbc.kingbase.oracle.KingbaseOracleTypeOids.equalsPg;
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.oracle.KingbaseOracleTypeOids.equalsProtocolType;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
 /**
  * CLOB / BLOB codecs for Kingbase Oracle mode on the PostgreSQL wire.
@@ -63,15 +63,18 @@ final class KingbaseOracleLobCodecs {
 
         @Override
         public boolean canDecode(int dataType, Format format, Class<?> type) {
-            return type == Clob.class
-                && this.typeOids.canDecodeTextExtension(dataType, format,
+            if (type == Object.class) {
+                return "clob".equals(this.typeOids.name(dataType))
+                    || "nclob".equals(this.typeOids.name(dataType));
+            }
+            return type == Clob.class && this.typeOids.canDecodeTextExtension(dataType, format,
                 this.typeOids.isText(dataType) || this.typeOids.isBinary(dataType));
         }
 
         @Override
         Clob doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Clob> type) {
             String text;
-            if (equalsPg(dataType, BYTEA) || this.typeOids.isBinary(dataType)) {
+            if (equalsProtocolType(dataType, BYTEA) || this.typeOids.isBinary(dataType)) {
                 text = new String(readBytes(buffer, format), StandardCharsets.UTF_8);
             } else {
                 text = ByteBufUtils.decode(buffer);
@@ -118,8 +121,10 @@ final class KingbaseOracleLobCodecs {
 
         @Override
         public boolean canDecode(int dataType, Format format, Class<?> type) {
-            return type == Blob.class
-                && this.typeOids.canDecodeTextExtension(dataType, format,
+            if (type == Object.class) {
+                return "blob".equals(this.typeOids.name(dataType));
+            }
+            return type == Blob.class && this.typeOids.canDecodeTextExtension(dataType, format,
                 this.typeOids.isBinary(dataType) || this.typeOids.isText(dataType));
         }
 

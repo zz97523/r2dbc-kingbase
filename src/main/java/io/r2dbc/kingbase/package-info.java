@@ -24,7 +24,11 @@
  *   <li>{@link io.r2dbc.kingbase.sqlserver} — SQL Server compatibility mode</li>
  *   <li>{@link io.r2dbc.kingbase.postgresql} — PostgreSQL compatibility mode (identity SQL)</li>
  * </ul>
- * Wire protocol / codecs live in {@code io.r2dbc.postgresql}. Select mode with
- * {@link io.r2dbc.kingbase.KingbaseMode} (or {@link io.r2dbc.kingbase.KingbaseMode#AUTO}).
+ * Wire protocol, codecs, connection management, and compatibility-mode mapping live under
+ * {@code io.r2dbc.kingbase}. Select mode with {@link io.r2dbc.kingbase.KingbaseMode}
+ * (or {@link io.r2dbc.kingbase.KingbaseMode#AUTO}).
  */
+@NonNullApi
 package io.r2dbc.kingbase;
+
+import reactor.util.annotation.NonNullApi;

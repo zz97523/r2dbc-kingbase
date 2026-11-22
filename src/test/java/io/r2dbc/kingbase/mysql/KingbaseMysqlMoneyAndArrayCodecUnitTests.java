@@ -17,9 +17,9 @@
 package io.r2dbc.kingbase.mysql;
 
 import io.r2dbc.kingbase.KingbaseMoney;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.DefaultCodecs;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.DefaultCodecs;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -29,8 +29,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
-import static io.r2dbc.postgresql.util.TestByteBufAllocator.TEST;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.util.TestByteBufAllocator.TEST;
 import static org.assertj.core.api.Assertions.assertThat;
 
 final class KingbaseMysqlMoneyAndArrayCodecUnitTests {
@@ -66,7 +66,7 @@ final class KingbaseMysqlMoneyAndArrayCodecUnitTests {
             FORMAT_TEXT, Object.class)).isEqualTo(12.34D);
         assertThat(this.codecs.decode(ByteBufUtils.encode(TEST, "￥12.34"), MONEY,
             FORMAT_TEXT, BigDecimal.class)).isEqualTo(new BigDecimal("12.34"));
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(
             this.codecs.encode(new KingbaseMoney("98.76")))
             .hasType(MONEY)
             .hasValue(ByteBufUtils.encode(TEST, "98.76"));
@@ -83,7 +83,7 @@ final class KingbaseMysqlMoneyAndArrayCodecUnitTests {
         assertThat(rowIds[0].toString()).isEqualTo("AA");
         assertThat(rowIds[1].toString()).isEqualTo("BB");
 
-        io.r2dbc.postgresql.client.ParameterAssert.assertThat(this.codecs.encode(money))
+        io.r2dbc.kingbase.client.ParameterAssert.assertThat(this.codecs.encode(money))
             .hasType(MONEY_ARRAY);
     }
 

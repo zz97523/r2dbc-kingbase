@@ -19,10 +19,10 @@ package io.r2dbc.kingbase.sqlserver;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.ByteBufUtil;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import io.r2dbc.spi.Blob;
 import io.r2dbc.spi.Clob;
 import reactor.core.publisher.Flux;
@@ -33,15 +33,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BYTEA;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BYTEA;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.encodeText;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.nullParameter;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.resolveBinaryBindOid;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.resolveBindOid;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.resolveTextBindOid;
-import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerTypeOids.equalsPg;
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerTypeOids.equalsProtocolType;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
 /**
  * Clob / Blob codecs for Kingbase SQL Server mode on the PostgreSQL wire.
@@ -59,12 +59,12 @@ final class KingbaseSqlServerLobCodecs {
     }
 
     /**
-     * Large text as {@link Clob} (TEXT/VARCHAR on PG wire).
+     * Large text as {@link Clob} (TEXT/VARCHAR on PostgreSQL wire).
      */
     static final class ClobCodec extends KingbaseSqlServerCodecSupport.AbstractSqlServerCodec<Clob> {
 
         ClobCodec(ByteBufAllocator allocator) {
-            this(allocator, KingbaseSqlServerTypeOids.postgresqlDefaults());
+            this(allocator, KingbaseSqlServerTypeOids.protocolDefaults());
         }
 
         ClobCodec(ByteBufAllocator allocator, KingbaseSqlServerTypeOids typeOids) {
@@ -81,7 +81,7 @@ final class KingbaseSqlServerLobCodecs {
         @Override
         Clob doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Clob> type) {
             String text;
-            if (equalsPg(dataType, BYTEA) || this.typeOids.isBinary(dataType)) {
+            if (equalsProtocolType(dataType, BYTEA) || this.typeOids.isBinary(dataType)) {
                 text = new String(readBytes(buffer, format), StandardCharsets.UTF_8);
             } else {
                 text = ByteBufUtils.decode(buffer);
@@ -108,12 +108,12 @@ final class KingbaseSqlServerLobCodecs {
     }
 
     /**
-     * Large binary as {@link Blob} (BYTEA on PG wire).
+     * Large binary as {@link Blob} (BYTEA on PostgreSQL wire).
      */
     static final class BlobCodec extends KingbaseSqlServerCodecSupport.AbstractSqlServerCodec<Blob> {
 
         BlobCodec(ByteBufAllocator allocator) {
-            this(allocator, KingbaseSqlServerTypeOids.postgresqlDefaults());
+            this(allocator, KingbaseSqlServerTypeOids.protocolDefaults());
         }
 
         BlobCodec(ByteBufAllocator allocator, KingbaseSqlServerTypeOids typeOids) {

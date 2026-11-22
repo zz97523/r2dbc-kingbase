@@ -40,7 +40,7 @@ public interface KingbaseSqlMapper {
 
     /**
      * 0-based bind indexes for {@code @name} placeholders in original SQL.
-     * Default: no named parameters (PG {@code $n} SQL uses {@code bind("$n", …)} only).
+     * Default: no named parameters (PostgreSQL {@code $n} SQL uses {@code bind("$n", …)} only).
      *
      * @param sql original SQL before {@link #map(String)}
      * @return immutable map from parameter name (without {@code @}) to 0-based bind index
