@@ -8,7 +8,7 @@
 
 package io.r2dbc.kingbase.oracle;
 
-import io.r2dbc.postgresql.util.Assert;
+import io.r2dbc.kingbase.util.Assert;
 
 import java.util.Locale;
 import java.util.Objects;

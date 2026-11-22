@@ -18,10 +18,10 @@ package io.r2dbc.kingbase.sqlserver;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -38,7 +38,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TIMETZ;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIMETZ;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.AbstractSqlServerCodec;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.encodeText;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.formatOffsetDateTimeText;
@@ -46,7 +46,7 @@ import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.formatZo
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.resolveBindOid;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.resolveDateBindOid;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.resolveTimestampBindOid;
-import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerTypeOids.equalsPg;
+import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerTypeOids.equalsProtocolType;
 
 /**
  * Temporal codecs for Kingbase SQL Server mode over the <strong>PostgreSQL wire</strong>.
@@ -295,7 +295,7 @@ final class KingbaseSqlServerTemporalCodecs {
         public EncodedParameter encode(Object value, int dataType) {
             OffsetTime ot = (OffsetTime) value;
             int oid = resolveBindOid(dataType, this.typeOids.encodeTime());
-            if (equalsPg(oid, TIMETZ) || equalsPg(dataType, TIMETZ)) {
+            if (equalsProtocolType(oid, TIMETZ) || equalsProtocolType(dataType, TIMETZ)) {
                 return encodeText(this.allocator, oid, ot.toString());
             }
             // r2dbc-mssql: convert to server-zone local time; default UTC on PG wire

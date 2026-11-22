@@ -18,14 +18,14 @@ package io.r2dbc.kingbase.sqlserver;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.CodecMetadata;
-import io.r2dbc.postgresql.codec.PostgresTypeIdentifier;
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.Assert;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.CodecMetadata;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.Assert;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
 
@@ -34,18 +34,18 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
 
-import static io.r2dbc.postgresql.client.EncodedParameter.NULL_VALUE;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BIT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BOOL;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BPCHAR;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT2;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT4;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT8;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.NUMERIC;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TEXT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.VARCHAR;
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.client.EncodedParameter.NULL_VALUE;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BIT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BOOL;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BPCHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT2;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT4;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT8;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.NUMERIC;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TEXT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARCHAR;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
 /**
  * SQL Server-oriented boolean codec for KingbaseES SQL Server mode (aligned with r2dbc-mssql
@@ -56,7 +56,7 @@ import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
  */
 final class KingbaseSqlServerBooleanCodec implements Codec<Boolean>, CodecMetadata {
 
-    private static final Set<PostgresqlObjectId> DECODE_TYPES = EnumSet.of(
+    private static final Set<KingbaseESObjectId> DECODE_TYPES = EnumSet.of(
         BOOL, INT2, INT4, INT8, NUMERIC, TEXT, VARCHAR, BPCHAR
     );
 
@@ -65,7 +65,7 @@ final class KingbaseSqlServerBooleanCodec implements Codec<Boolean>, CodecMetada
     private final KingbaseSqlServerTypeOids typeOids;
 
     KingbaseSqlServerBooleanCodec(ByteBufAllocator allocator) {
-        this(allocator, KingbaseSqlServerTypeOids.postgresqlDefaults());
+        this(allocator, KingbaseSqlServerTypeOids.protocolDefaults());
     }
 
     KingbaseSqlServerBooleanCodec(ByteBufAllocator allocator, KingbaseSqlServerTypeOids typeOids) {
@@ -79,8 +79,8 @@ final class KingbaseSqlServerBooleanCodec implements Codec<Boolean>, CodecMetada
     }
 
     @Override
-    public Iterable<? extends PostgresTypeIdentifier> getDataTypes() {
-        return Collections.singleton((PostgresTypeIdentifier) () -> this.typeOids.encodeBitAsInt());
+    public Iterable<? extends KingbaseESTypeIdentifier> getDataTypes() {
+        return Collections.singleton((KingbaseESTypeIdentifier) () -> this.typeOids.encodeBitAsInt());
     }
 
     @Override
@@ -88,11 +88,14 @@ final class KingbaseSqlServerBooleanCodec implements Codec<Boolean>, CodecMetada
         Assert.requireNonNull(format, "format must not be null");
         Assert.requireNonNull(type, "type must not be null");
 
+        if (type == Object.class) {
+            return this.typeOids.isDefaultBoolean(dataType);
+        }
         if (!(type == Boolean.class || type == Boolean.TYPE)) {
             return false;
         }
-        boolean known = PostgresqlObjectId.isValid(dataType)
-            && DECODE_TYPES.contains(PostgresqlObjectId.valueOf(dataType));
+        boolean known = KingbaseESObjectId.isValid(dataType)
+            && DECODE_TYPES.contains(KingbaseESObjectId.valueOf(dataType));
         return this.typeOids.canDecodeTextExtension(dataType, format,
             known || this.typeOids.isBoolean(dataType) || this.typeOids.isNumeric(dataType)
                 || this.typeOids.isBit(dataType) || this.typeOids.isText(dataType));
@@ -114,8 +117,8 @@ final class KingbaseSqlServerBooleanCodec implements Codec<Boolean>, CodecMetada
             return null;
         }
 
-        if (format == FORMAT_BINARY && PostgresqlObjectId.isValid(dataType)) {
-            PostgresqlObjectId oid = PostgresqlObjectId.valueOf(dataType);
+        if (format == FORMAT_BINARY && KingbaseESObjectId.isValid(dataType)) {
+            KingbaseESObjectId oid = KingbaseESObjectId.valueOf(dataType);
             switch (oid) {
                 case BOOL:
                     return buffer.readBoolean();
@@ -174,8 +177,8 @@ final class KingbaseSqlServerBooleanCodec implements Codec<Boolean>, CodecMetada
 
         // SQL Server BIT/TINYINT：始终 0/1 文本，不用 PG bool(t/f) 或 pg_catalog.bit
         int oid = KingbaseSqlServerCodecSupport.resolveBindOid(dataType, this.typeOids.encodeBitAsInt());
-        if (PostgresqlObjectId.isValid(oid)) {
-            PostgresqlObjectId pg = PostgresqlObjectId.valueOf(oid);
+        if (KingbaseESObjectId.isValid(oid)) {
+            KingbaseESObjectId pg = KingbaseESObjectId.valueOf(oid);
             if (pg == BOOL || pg == BIT) {
                 oid = this.typeOids.encodeBitAsInt();
             }

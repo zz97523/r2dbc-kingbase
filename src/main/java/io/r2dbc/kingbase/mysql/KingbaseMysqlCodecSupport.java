@@ -18,14 +18,14 @@ package io.r2dbc.kingbase.mysql;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.CodecMetadata;
-import io.r2dbc.postgresql.codec.PostgresTypeIdentifier;
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.Assert;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.CodecMetadata;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.Assert;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
 
@@ -35,30 +35,30 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
 
-import static io.r2dbc.postgresql.client.EncodedParameter.NULL_VALUE;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BPCHAR;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.FLOAT4;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.FLOAT8;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT2;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT4;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT8;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.NUMERIC;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.OID;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TEXT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.VARCHAR;
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.client.EncodedParameter.NULL_VALUE;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BPCHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.FLOAT4;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.FLOAT8;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT2;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT4;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT8;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.NUMERIC;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.OID;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TEXT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARCHAR;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
 /**
  * Shared helpers for Kingbase MySQL-mode codecs (PG wire OID + MySQL Java type habits).
  */
 final class KingbaseMysqlCodecSupport {
 
-    static final Set<PostgresqlObjectId> NUMERIC_OIDS = EnumSet.of(
+    static final Set<KingbaseESObjectId> NUMERIC_OIDS = EnumSet.of(
         INT2, INT4, INT8, FLOAT4, FLOAT8, NUMERIC, OID
     );
 
-    static final Set<PostgresqlObjectId> STRING_OIDS = EnumSet.of(
+    static final Set<KingbaseESObjectId> STRING_OIDS = EnumSet.of(
         TEXT, VARCHAR, BPCHAR, NUMERIC, INT2, INT4, INT8, FLOAT4, FLOAT8
     );
 
@@ -77,16 +77,16 @@ final class KingbaseMysqlCodecSupport {
     }
 
     static boolean isNumericOid(int dataType) {
-        return PostgresqlObjectId.isValid(dataType) && NUMERIC_OIDS.contains(PostgresqlObjectId.valueOf(dataType));
+        return KingbaseESObjectId.isValid(dataType) && NUMERIC_OIDS.contains(KingbaseESObjectId.valueOf(dataType));
     }
 
     /**
      * Decode a number from PG-wire text/binary. Unknown Kingbase OIDs fall through to text parsing
-     * (never call {@link PostgresqlObjectId#valueOf(int)} on non-catalog OIDs).
+     * (never call {@link KingbaseESObjectId#valueOf(int)} on non-catalog OIDs).
      */
     static Number decodeNumber(ByteBuf buffer, int dataType, Format format) {
-        if (format == FORMAT_BINARY && PostgresqlObjectId.isValid(dataType)) {
-            PostgresqlObjectId oid = PostgresqlObjectId.valueOf(dataType);
+        if (format == FORMAT_BINARY && KingbaseESObjectId.isValid(dataType)) {
+            KingbaseESObjectId oid = KingbaseESObjectId.valueOf(dataType);
             switch (oid) {
                 case INT2:
                     return buffer.readShort();
@@ -107,8 +107,8 @@ final class KingbaseMysqlCodecSupport {
         if (text.isEmpty()) {
             return 0;
         }
-        if (PostgresqlObjectId.isValid(dataType)) {
-            PostgresqlObjectId oid = PostgresqlObjectId.valueOf(dataType);
+        if (KingbaseESObjectId.isValid(dataType)) {
+            KingbaseESObjectId oid = KingbaseESObjectId.valueOf(dataType);
             if (oid == FLOAT4 || oid == FLOAT8) {
                 return Double.valueOf(text);
             }
@@ -147,7 +147,7 @@ final class KingbaseMysqlCodecSupport {
         protected final KingbaseMysqlTypeOids typeOids;
 
         protected AbstractMysqlCodec(ByteBufAllocator allocator, Class<T> javaType, KingbaseMysqlType mysqlType) {
-            this(allocator, javaType, mysqlType, KingbaseMysqlTypeOids.postgresqlDefaults());
+            this(allocator, javaType, mysqlType, KingbaseMysqlTypeOids.protocolDefaults());
         }
 
         protected AbstractMysqlCodec(ByteBufAllocator allocator, Class<T> javaType, KingbaseMysqlType mysqlType,
@@ -164,8 +164,8 @@ final class KingbaseMysqlCodecSupport {
         }
 
         @Override
-        public Iterable<? extends PostgresTypeIdentifier> getDataTypes() {
-            return Collections.singleton((PostgresTypeIdentifier) () -> this.typeOids.encodeOid(this.mysqlType));
+        public Iterable<? extends KingbaseESTypeIdentifier> getDataTypes() {
+            return Collections.singleton((KingbaseESTypeIdentifier) () -> this.typeOids.encodeOid(this.mysqlType));
         }
 
         @Override

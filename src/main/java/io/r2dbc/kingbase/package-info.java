@@ -15,7 +15,8 @@
  */
 
 /**
- * R2DBC driver for KingbaseES ({@code driver=kingbase} / {@code r2dbc:kingbase://...}).
+ * Reactive Relational Database Connectivity driver and wire-protocol engine for KingbaseES
+ * ({@code driver=kingbase} / {@code r2dbc:kingbase://...}).
  * <p>
  * Mode mapping layers:
  * <ul>
@@ -24,7 +25,8 @@
  *   <li>{@link io.r2dbc.kingbase.oracle} — Oracle compatibility mode</li>
  *   <li>{@link io.r2dbc.kingbase.sqlserver} — SQL Server compatibility mode</li>
  * </ul>
- * Wire protocol / codecs live in {@code io.r2dbc.postgresql}. Select mode with
- * {@link io.r2dbc.kingbase.KingbaseMode} (or {@link io.r2dbc.kingbase.KingbaseMode#AUTO}).
+ * Core connection, protocol and codec implementations are part of this package and its
+ * subpackages. Select a compatibility mode with {@link io.r2dbc.kingbase.KingbaseMode}
+ * (or {@link io.r2dbc.kingbase.KingbaseMode#AUTO}).
  */
 package io.r2dbc.kingbase;

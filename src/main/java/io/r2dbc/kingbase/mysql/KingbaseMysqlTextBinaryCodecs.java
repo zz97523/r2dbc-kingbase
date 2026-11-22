@@ -19,14 +19,14 @@ package io.r2dbc.kingbase.mysql;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.ByteBufUtil;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.CodecMetadata;
-import io.r2dbc.postgresql.codec.PostgresTypeIdentifier;
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.Assert;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.CodecMetadata;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.Assert;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import io.r2dbc.kingbase.KingbaseMoney;
 import io.r2dbc.kingbase.KingbaseMoneyCodecSupport;
 import reactor.core.publisher.Mono;
@@ -37,23 +37,23 @@ import java.sql.RowId;
 import java.util.Arrays;
 import java.util.BitSet;
 
-import static io.r2dbc.postgresql.client.EncodedParameter.NULL_VALUE;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BIT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BPCHAR;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BYTEA;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT2;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT4;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT8;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TEXT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.VARBIT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.VARCHAR;
+import static io.r2dbc.kingbase.client.EncodedParameter.NULL_VALUE;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BIT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BPCHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BYTEA;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT2;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT4;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT8;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TEXT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARBIT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARCHAR;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.AbstractMysqlCodec;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.STRING_OIDS;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.encodeText;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.nullParameter;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.resolveBindOid;
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
 /**
  * String / binary / bitset / enum codecs for Kingbase MySQL mode.
@@ -165,7 +165,7 @@ final class KingbaseMysqlTextBinaryCodecs {
             }
             return this.typeOids.canDecodeTextExtension(dataType, format,
                 this.typeOids.isText(dataType) || this.typeOids.isNumeric(dataType)
-                    || KingbaseMysqlTypeOids.isPgOid(dataType, STRING_OIDS));
+                    || KingbaseMysqlTypeOids.isProtocolOid(dataType, STRING_OIDS));
         }
 
         @Override
@@ -241,7 +241,7 @@ final class KingbaseMysqlTextBinaryCodecs {
         }
 
         @Override
-        public Iterable<? extends PostgresTypeIdentifier> getDataTypes() {
+        public Iterable<? extends KingbaseESTypeIdentifier> getDataTypes() {
             return Arrays.asList(VARCHAR, TEXT, BPCHAR);
         }
 
@@ -300,8 +300,8 @@ final class KingbaseMysqlTextBinaryCodecs {
 
         @Override
         BitSet doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends BitSet> type) {
-            if (PostgresqlObjectId.isValid(dataType)) {
-                PostgresqlObjectId oid = PostgresqlObjectId.valueOf(dataType);
+            if (KingbaseESObjectId.isValid(dataType)) {
+                KingbaseESObjectId oid = KingbaseESObjectId.valueOf(dataType);
                 if (oid == INT2 || oid == INT4 || oid == INT8) {
                     long bits = KingbaseMysqlCodecSupport.decodeNumber(buffer, dataType, format).longValue();
                     return BitSet.valueOf(new long[]{bits});
@@ -359,11 +359,19 @@ final class KingbaseMysqlTextBinaryCodecs {
     static final class ByteArrayCodec extends AbstractMysqlCodec<byte[]> {
 
         ByteArrayCodec(ByteBufAllocator allocator) {
-            this(allocator, KingbaseMysqlTypeOids.postgresqlDefaults());
+            this(allocator, KingbaseMysqlTypeOids.protocolDefaults());
         }
 
         ByteArrayCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
             super(allocator, byte[].class, KingbaseMysqlType.BLOB, typeOids);
+        }
+
+        @Override
+        public Iterable<? extends KingbaseESTypeIdentifier> getDataTypes() {
+            return Arrays.asList(
+                (KingbaseESTypeIdentifier) () -> this.typeOids.encodeBinary(),
+                BYTEA
+            );
         }
 
         @Override
@@ -380,8 +388,8 @@ final class KingbaseMysqlTextBinaryCodecs {
 
         @Override
         byte[] doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends byte[]> type) {
-            if (format == FORMAT_BINARY || KingbaseMysqlTypeOids.equalsPg(dataType, BYTEA) || this.typeOids.isBinary(dataType)) {
-                if (format == FORMAT_TEXT && !KingbaseMysqlTypeOids.equalsPg(dataType, BYTEA) && !this.typeOids.isBinary(dataType)) {
+            if (format == FORMAT_BINARY || KingbaseMysqlTypeOids.equalsProtocolType(dataType, BYTEA) || this.typeOids.isBinary(dataType)) {
+                if (format == FORMAT_TEXT && !KingbaseMysqlTypeOids.equalsProtocolType(dataType, BYTEA) && !this.typeOids.isBinary(dataType)) {
                     return ByteBufUtils.decode(buffer).getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 }
                 if (format == FORMAT_TEXT) {
@@ -418,6 +426,14 @@ final class KingbaseMysqlTextBinaryCodecs {
         ByteBufferCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
             super(allocator, ByteBuffer.class, KingbaseMysqlType.BLOB, typeOids);
             this.delegate = new ByteArrayCodec(allocator, typeOids);
+        }
+
+        @Override
+        public Iterable<? extends KingbaseESTypeIdentifier> getDataTypes() {
+            return Arrays.asList(
+                (KingbaseESTypeIdentifier) () -> this.typeOids.encodeBinary(),
+                BYTEA
+            );
         }
 
         @Override

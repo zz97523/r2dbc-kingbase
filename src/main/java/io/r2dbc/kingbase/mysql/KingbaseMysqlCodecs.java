@@ -17,8 +17,8 @@
 package io.r2dbc.kingbase.mysql;
 
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.KingbaseTypedArrayCodec;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.KingbaseTypedArrayCodec;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -43,7 +43,7 @@ final class KingbaseMysqlCodecs {
     }
 
     static List<Codec<?>> create(ByteBufAllocator allocator) {
-        return create(allocator, KingbaseMysqlTypeOids.postgresqlDefaults());
+        return create(allocator, KingbaseMysqlTypeOids.protocolDefaults());
     }
 
     /**
@@ -65,6 +65,7 @@ final class KingbaseMysqlCodecs {
             new KingbaseMysqlTextBinaryCodecs.RowIdCodec(allocator, typeOids);
         codecs.add(money);
         codecs.add(new KingbaseMysqlTextBinaryCodecs.MoneyBigDecimalCodec(allocator, typeOids));
+        codecs.addAll(KingbaseMysqlSpecialCodecs.create(allocator, typeOids));
         codecs.add(new KingbaseMysqlTextBinaryCodecs.StringCodec(allocator, typeOids));
         codecs.add(new KingbaseMysqlTextBinaryCodecs.EnumCodec(allocator, typeOids));
         codecs.addAll(KingbaseMysqlLobCodecs.create(allocator, typeOids));

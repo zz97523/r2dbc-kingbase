@@ -17,7 +17,7 @@
 package io.r2dbc.kingbase.oracle;
 
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.codec.Codec;
+import io.r2dbc.kingbase.codec.Codec;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,7 +32,7 @@ final class KingbaseOracleCodecs {
     }
 
     static List<Codec<?>> create(ByteBufAllocator allocator) {
-        return create(allocator, KingbaseOracleTypeOids.postgresqlDefaults());
+        return create(allocator, KingbaseOracleTypeOids.protocolDefaults());
     }
 
     static List<Codec<?>> create(ByteBufAllocator allocator, KingbaseOracleTypeOids typeOids) {

@@ -16,41 +16,41 @@
 
 package io.r2dbc.kingbase.mysql;
 
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
 
 /**
  * Logical MySQL-style Java types for Kingbase MySQL mode on the <strong>PostgreSQL wire</strong>.
  * <p>
- * Default encode OIDs seed from stock {@link PostgresqlObjectId}; at connect time
+ * Default encode OIDs seed from stock {@link KingbaseESObjectId}; at connect time
  * {@link KingbaseMysqlTypeOids} replaces them with OIDs from {@code pg_type} when Kingbase
  * exposes MySQL-named types under non-standard OIDs (e.g. {@code date=7944}).
  */
 enum KingbaseMysqlType {
 
-    TINYINT(PostgresqlObjectId.INT2),
-    SMALLINT(PostgresqlObjectId.INT2),
-    INT(PostgresqlObjectId.INT4),
-    BIGINT(PostgresqlObjectId.INT8),
-    FLOAT(PostgresqlObjectId.FLOAT4),
-    DOUBLE(PostgresqlObjectId.FLOAT8),
-    DECIMAL(PostgresqlObjectId.NUMERIC),
-    MONEY(PostgresqlObjectId.MONEY),
-    BIT(PostgresqlObjectId.INT8), // MySQL BIT ↔ integer on Kingbase wire (not pg_catalog.bit)
-    YEAR(PostgresqlObjectId.INT2),
-    DATE(PostgresqlObjectId.DATE),
-    TIME(PostgresqlObjectId.TIME),
-    DATETIME(PostgresqlObjectId.TIMESTAMP),
-    TIMESTAMP(PostgresqlObjectId.TIMESTAMPTZ),
-    VARCHAR(PostgresqlObjectId.VARCHAR),
-    TEXT(PostgresqlObjectId.TEXT),
-    BLOB(PostgresqlObjectId.BYTEA),
-    ROWID(PostgresqlObjectId.VARCHAR),
+    TINYINT(KingbaseESObjectId.INT2),
+    SMALLINT(KingbaseESObjectId.INT2),
+    INT(KingbaseESObjectId.INT4),
+    BIGINT(KingbaseESObjectId.INT8),
+    FLOAT(KingbaseESObjectId.FLOAT4),
+    DOUBLE(KingbaseESObjectId.FLOAT8),
+    DECIMAL(KingbaseESObjectId.NUMERIC),
+    MONEY(KingbaseESObjectId.MONEY),
+    BIT(KingbaseESObjectId.INT8), // MySQL BIT ↔ integer on Kingbase wire (not pg_catalog.bit)
+    YEAR(KingbaseESObjectId.INT2),
+    DATE(KingbaseESObjectId.DATE),
+    TIME(KingbaseESObjectId.TIME),
+    DATETIME(KingbaseESObjectId.TIMESTAMP),
+    TIMESTAMP(KingbaseESObjectId.TIMESTAMPTZ),
+    VARCHAR(KingbaseESObjectId.VARCHAR),
+    TEXT(KingbaseESObjectId.TEXT),
+    BLOB(KingbaseESObjectId.BYTEA),
+    ROWID(KingbaseESObjectId.VARCHAR),
     /** r2dbc-mysql encodes boolean as TINYINT → INT2 on the PG wire. */
-    BOOLEAN(PostgresqlObjectId.INT2);
+    BOOLEAN(KingbaseESObjectId.INT2);
 
-    private final PostgresqlObjectId oid;
+    private final KingbaseESObjectId oid;
 
-    KingbaseMysqlType(PostgresqlObjectId oid) {
+    KingbaseMysqlType(KingbaseESObjectId oid) {
         this.oid = oid;
     }
 
@@ -58,7 +58,7 @@ enum KingbaseMysqlType {
         return this.oid.getObjectId();
     }
 
-    PostgresqlObjectId getOid() {
+    KingbaseESObjectId getOid() {
         return this.oid;
     }
 

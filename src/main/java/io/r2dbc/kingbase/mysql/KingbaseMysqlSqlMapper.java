@@ -17,7 +17,7 @@
 package io.r2dbc.kingbase.mysql;
 
 import io.r2dbc.kingbase.KingbaseSqlMapper;
-import io.r2dbc.postgresql.util.Assert;
+import io.r2dbc.kingbase.util.Assert;
 
 /**
  * MySQL-mode SQL mapper for KingbaseES.

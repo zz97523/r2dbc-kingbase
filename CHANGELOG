@@ -7,7 +7,7 @@ R2DBC PostgreSQL Changelog
 * Implement support for interval units. #566
 * Bump postgresql from 42.5.0 to 42.5.1 #568
 * Remove rogue newline in readme #569
-* Expose API to subscribe to Postgres notice messages #570
+* Expose API to subscribe to KingbaseES notice messages #570
 * Integration test fails on JDK > 8 because of Instant resolution change #572
 * Error when storing BC dates (e.g. "0000-12-31T01:01:00Z") #578
 * Bump Netty to 4.1.89.Final, CVE-2022-41915 #584
@@ -19,7 +19,7 @@ R2DBC PostgreSQL Changelog
 * Driver reports I/O error when rowsUpdated is greater than Integer.MAX_VALUE #597
 * Upgrade dependencies #599
 * Make `CodecMetadata.getDataTypes()` more flexible #600
-* Add `PostgresqlResult.filter(…)` overrides to return `PostgresqlResult` instead of `Result` #602
+* Add `KingbaseESResult.filter(…)` overrides to return `KingbaseESResult` instead of `Result` #602
 * Upgrade to Reactor 2022.0.9 #604
 * Support for pgvector #612
 * Add support for dynamic usernames and passwords #613
@@ -30,20 +30,20 @@ R2DBC PostgreSQL Changelog
 * Do not require typarray column when auto-registering extensions #632
 * README.md #633
 * Set SNI on SSL connections #634
-* Performance issue with PostgresqlRow.getColumn(String name) when select many columns #636
+* Performance issue with KingbaseESRow.getColumn(String name) when select many columns #636
 * Bump org.postgresql:postgresql from 42.6.0 to 42.7.2 #637
 * Resolve a LEAK warning in unit test #642
 * Update SCRAM dependency to 3.0 #645
 * Defer oid and typarray to stage when an extension is supported #649
 * Add support for `sslnegotation=direct` #651
 * SNIHostName is going to throw an exception when hostname has a trailing dot #656
-* Postgres 11 compatibility #657
+* KingbaseES 11 compatibility #657
 * Update scram-client to 3.1 #659
 * Introduce fast-path handling for decoding primitive values #662
 * Introduce `ObjectCodec` to support `bindNull(Object.class)` #664
 * Explore acquisition scheduler offloading #668
 * Fix self-suppression when standby is unavailable #678
-* Include `OID` explicitly in the `SELECT` clause for older Postgres databases #680
+* Include `OID` explicitly in the `SELECT` clause for older KingbaseES databases #680
 * Switch to Sonatype Central Publishing #681
 * Bump com.ongres.scram:scram-common from 3.1 to 3.2 #682
 * Upgrade to JTS 1.20.0 #688
@@ -54,7 +54,7 @@ R2DBC PostgreSQL Changelog
 -----------------------------------------
 * Add codecs for `DayOfWeek`, `Month`, `MonthDay`, `Period`, `Year`, `YearMonth` #591
 * Fix self-suppression when standby is unavailable #678
-* Include `OID` explicitly in the `SELECT` clause for older Postgres databases #680
+* Include `OID` explicitly in the `SELECT` clause for older KingbaseES databases #680
 * Switch to Sonatype Central Publishing #681
 
 1.0.7.RELEASE
@@ -65,7 +65,7 @@ R2DBC PostgreSQL Changelog
 -----------------------------------------
 * Defer oid and typarray to stage when an extension is supported #649
 * SNIHostName is going to throw an exception when hostname has a trailing dot #656
-* Postgres 11 compatibility #657
+* KingbaseES 11 compatibility #657
 * Introduce fast-path handling for decoding primitive values #662
 * Introduce `ObjectCodec` to support `bindNull(Object.class)` #664
 
@@ -73,7 +73,7 @@ R2DBC PostgreSQL Changelog
 -----------------------------------------
 * Do not require typarray column when auto-registering extensions #632
 * Set SNI on SSL connections #634
-* Performance issue with PostgresqlRow.getColumn(String name) when select many columns #636
+* Performance issue with KingbaseESRow.getColumn(String name) when select many columns #636
 * Resolve a LEAK warning in unit test #642
 
 
@@ -92,17 +92,17 @@ R2DBC PostgreSQL Changelog
 1.0.2.RELEASE
 -----------------------------------------
 * Cancel signal does not interrupt cursored query fetching #536
-* Expose API to subscribe to Postgres notice messages #570
+* Expose API to subscribe to KingbaseES notice messages #570
 * key param javadoc description #593
 * Adapt integration test to be Java 11 forward-compatible #594
 * Creating connections can hang during server downtime #595
 * Driver reports I/O error when rowsUpdated is greater than Integer.MAX_VALUE #597
-* Add `PostgresqlResult.filter(…)` overrides to return `PostgresqlResult` instead of `Result` #602
+* Add `KingbaseESResult.filter(…)` overrides to return `KingbaseESResult` instead of `Result` #602
 * Upgrade to Reactor 2022.0.9 #604
 
 1.0.0.RELEASE
 -----------------------------------------
-* Associate `PostgresConnectionClosedException` with error code `08006` #538
+* Associate `KingbaseESConnectionClosedException` with error code `08006` #538
 * Bump postgresql from 42.4.0 to 42.4.1 #539
 * Await `ReadyForQuery` before emitting errors from transactional control methods #541
 * SRID not preserved in Geometry types (Point) since it is encoded as text using the WKTWriter #542
@@ -116,7 +116,7 @@ R2DBC PostgreSQL Changelog
 
 1.0.0.RC1
 -----------------------------------------
-* Support for Postgresql multi-host failover functionality #120
+* Support for KingbaseES multi-host failover functionality #120
 * Parameter values are not sent in the correct order #482
 * Support for postgis geometry parent type #483
 * Let `Result.getRowsUpdated()` return `Long` #484
@@ -134,7 +134,7 @@ R2DBC PostgreSQL Changelog
 * Upgrade to R2DBC 1.0 #508
 * Issue parsing timestamp with timezone having offset of format `+hh:mm:ss` #509
 * `CachedCodecLookup` wrongly assumes uniqueness of `hashCode()` #511
-* Extend `PostgresqlSqlLexer` to handle PG14 SQL-standard function body syntax #512
+* Extend `KingbaseESSqlLexer` to handle PG14 SQL-standard function body syntax #512
 * Upgrade to netty 4.1.77.Final to address epoll_wait() not implemented on Linux #514
 * using an EnumCodec with no enums generates invalid SQL #515
 * Add configuration for `TimeZone` #520
@@ -165,7 +165,7 @@ R2DBC PostgreSQL Changelog
 * Replace `EmitterProcessor` with `Sinks` API #445
 * Introduce codec mapping caches (0.8.x branch) #444
 * Updated rows from batch should not be aggregated #440
-* Remove restriction on ending semicolon in ExtendedQueryPostgresStatement #439
+* Remove restriction on ending semicolon in ExtendedQueryKingbaseESStatement #439
 * Avoid cast to X509Certificate array during certificate verification #438
 * Add support for reading arbitrary enum values as `String` #429
 * Introduce codec mapping caches #410
@@ -173,13 +173,13 @@ R2DBC PostgreSQL Changelog
 
 0.9.0.M2
 -----------------------------------------
-* Invalid string formatting in `PostgresTypes.lookupType` #437
+* Invalid string formatting in `KingbaseESTypes.lookupType` #437
 * Adding Extension from Option #433
 * Upgrade to R2DBC SPI 0.9.0.M2 #425
 * Add support for Result segment API #424
 * Add `Row.getMetadata()` method #423
 * Adapt to changed `Option.getRequiredValue()` return type #422
-* PostgresObjectId#isValid uses exception as control mechanism resulting in significant performance penalty #420
+* KingbaseESObjectId#isValid uses exception as control mechanism resulting in significant performance penalty #420
 * Memory Leak of BalancedResolverGroup #412
 * Multi-byte characters inside HStore columns are not read correctly #407
 * PG Bouncer tests fail with [08P01] password authentication failed #402
@@ -203,7 +203,7 @@ R2DBC PostgreSQL Changelog
 * Upgrade to Testcontainers 1.15.0 #363
 * Unable to decode array_agg(varchar) type. #361
 * Remove travis build file as we no longer need travis-ci #359
-* Map postgres' 40001 error code to PostgresqlRollbackException #355
+* Map postgres' 40001 error code to KingbaseESRollbackException #355
 * Add BigDecimal array codec #349
 * Refactor dead if branch into single return flow #348
 * Restrict CI and release task to pgjdbc/r2dbc-postgresql repo #347
@@ -266,7 +266,7 @@ R2DBC PostgreSQL Changelog
 * Allow configuration of ErrorResponse and NoticeResponse logging #249
 * Canceling requests in progress with CancelRequest #246
 * Fetch size implementation #245
-* Add codec for Postgres enumerated types #244
+* Add codec for KingbaseES enumerated types #244
 * Add fast-path emission of incoming frames #243
 * High CPU usage when cancelled query #242
 * Allow configuration of ErrorResponse and NoticeResponse logging #239
@@ -289,7 +289,7 @@ R2DBC PostgreSQL Changelog
 * Fix typo in project url #205
 * Enable consumption of REFCURSOR #173
 * Combine extended flow messages into a single composite message #138
-* Send cancelation packet to Postgres server in order to interrupt running query  #121
+* Send cancelation packet to KingbaseES server in order to interrupt running query  #121
 
 0.8.7.RELEASE
 -----------------------------------------
@@ -300,7 +300,7 @@ R2DBC PostgreSQL Changelog
 * Make JsonIntegrationTests extend AbstractIntegrationTests #364
 * Upgrade to Testcontainers 1.15.0 #363
 * Unable to decode array_agg(varchar) type. #361
-* Map postgres' 40001 error code to PostgresqlRollbackException #355
+* Map postgres' 40001 error code to KingbaseESRollbackException #355
 * Add BigDecimal array codec #349
 * Refactor dead if branch into single return flow #348
 * Add Interval Codec #345
@@ -352,7 +352,7 @@ R2DBC PostgreSQL Changelog
 * Infinite drainLoop call in BackendMessageSubscriber #285
 * Add support for point type #283
 * Connection in unstable state when rollback after a failed commit #274
-* Add codec for Postgres enumerated types #244
+* Add codec for KingbaseES enumerated types #244
 
 0.8.3.RELEASE
 -----------------------------------------
@@ -416,7 +416,7 @@ R2DBC PostgreSQL Changelog
 * Enable BlobCodec and ClobCodec for binary usage #186
 * Split unit test and integration test execution #185
 * Cannot decode value of type java.net.InetAddress #184
-* DB exceptions are not handled correctly by PostgresqlConnection for INSERT ... RETURNING in transaction #182
+* DB exceptions are not handled correctly by KingbaseESConnection for INSERT ... RETURNING in transaction #182
 * Support unix domain socket connections #181
 * Relax requirement for password #178
 * Statement execution gets stuck when connection gets disconnected #177
@@ -441,29 +441,29 @@ R2DBC PostgreSQL Changelog
 * Allow type conversion across codecs #159
 * Add JMH benchmarks and apply optimizations #158
 * Fix memory leaks in BackendMessageEnvelopeDecoder #157
-* Adapt to Row.get(int)/get(String) in PostgresqlRow #156
+* Adapt to Row.get(int)/get(String) in KingbaseESRow #156
 * Add binary codecs for BYTEA. #155
 * Remove repositories declaration from published pom #154
 * Fix of IllegalReferenceCountException on discardReadComponents call #153
 * BackendMessageEnvelopeDecoder. fails with IllegalReferenceCountException: refCnt: 0 #151
 * Expose Connection metadata #150
 * Adapt to Statement.bind and Row.get by name #149
-* ExtendedQueryPostgresqlStatement emits Result before processing execution errors #148
+* ExtendedQueryKingbaseESStatement emits Result before processing execution errors #148
 * Adapt to SPI changes for IsolationLevel and AutoCommit #147
 * Upgrade to Reactor Dysprosium RC1 #146
 * Rename …Example to …TestKit. #143
 * Add support for setting runtime parameters for new connections #142
-* PostgresqlConnection does not rollback if transaction status is FAILED #139
+* KingbaseESConnection does not rollback if transaction status is FAILED #139
 * Enable StringArrayCodec for binary usage #135
 * Implement validate() SPI #133
 * RuleBasedCollector is blocking #131
-* Upgrade to Postgres JDBC 42.2.6 #130
+* Upgrade to KingbaseES JDBC 42.2.6 #130
 * Upgrade to testcontainers-java 1.12.0 #129
 * Upgrade to maven-compiler-plugin 3.8.1 #128
 * Upgrade to Mockito 3.0.0 #127
-* PostgresConnectionFactoryProvider.supports(…) is too restrictive #125
+* KingbaseESConnectionFactoryProvider.supports(…) is too restrictive #125
 * Deprecate LEGACY_POSTGRESQL_DRIVER #124
-* No exception without calling getRowsUpdated/map on PostgresqlResult fix #119
+* No exception without calling getRowsUpdated/map on KingbaseESResult fix #119
 * Sql exceptions handling #118
 * Support "postgres" driver #117
 * Fix canDecode for arrays #115
@@ -532,5 +532,5 @@ R2DBC PostgreSQL Changelog
 * Decode VARCHAR properly #9
 * Decode best-effort Object.class #8
 * Reduce Stream Usage #5
-* Initialize PostgresqlServerException with reason and SQL state #4
+* Initialize KingbaseESServerException with reason and SQL state #4
 * Upgrade to Reactor Californium #1

@@ -330,7 +330,7 @@
                 <version>3.12.0</version>
                 <configuration>
                     <excludePackageNames>
-                        io.r2dbc.postgresql.authentication,io.r2dbc.postgresql.client,io.r2dbc.postgresql.message,io.r2dbc.postgresql.util
+                        io.r2dbc.kingbase.authentication,io.r2dbc.kingbase.client,io.r2dbc.kingbase.message,io.r2dbc.kingbase.util
                     </excludePackageNames>
                     <links>
                         <link>https://r2dbc.io/spec/${r2dbc-spi.version}/api/</link>

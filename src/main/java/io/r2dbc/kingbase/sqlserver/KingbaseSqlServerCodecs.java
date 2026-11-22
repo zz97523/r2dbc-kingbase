@@ -17,8 +17,8 @@
 package io.r2dbc.kingbase.sqlserver;
 
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.KingbaseTypedArrayCodec;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.KingbaseTypedArrayCodec;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -43,7 +43,7 @@ final class KingbaseSqlServerCodecs {
     }
 
     static List<Codec<?>> create(ByteBufAllocator allocator) {
-        return create(allocator, KingbaseSqlServerTypeOids.postgresqlDefaults());
+        return create(allocator, KingbaseSqlServerTypeOids.protocolDefaults());
     }
 
     /**

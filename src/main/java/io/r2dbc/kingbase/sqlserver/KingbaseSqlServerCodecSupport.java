@@ -18,14 +18,14 @@ package io.r2dbc.kingbase.sqlserver;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.CodecMetadata;
-import io.r2dbc.postgresql.codec.PostgresTypeIdentifier;
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.Assert;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.CodecMetadata;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.Assert;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
 
@@ -38,36 +38,36 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
 
-import static io.r2dbc.postgresql.client.EncodedParameter.NULL_VALUE;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BPCHAR;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BYTEA;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.CHAR;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.DATE;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.FLOAT4;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.FLOAT8;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT2;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT4;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT8;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.NUMERIC;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.OID;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TEXT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TIMESTAMP;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TIMESTAMPTZ;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.UUID;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.VARCHAR;
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.client.EncodedParameter.NULL_VALUE;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BPCHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BYTEA;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.CHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.DATE;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.FLOAT4;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.FLOAT8;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT2;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT4;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT8;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.NUMERIC;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.OID;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TEXT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIMESTAMP;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIMESTAMPTZ;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.UUID;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARCHAR;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
 /**
  * Shared helpers for Kingbase SQL Server-mode codecs (PG wire OID + SQL Server Java type habits).
  */
 final class KingbaseSqlServerCodecSupport {
 
-    static final Set<PostgresqlObjectId> NUMERIC_OIDS = EnumSet.of(
+    static final Set<KingbaseESObjectId> NUMERIC_OIDS = EnumSet.of(
         INT2, INT4, INT8, FLOAT4, FLOAT8, NUMERIC, OID
     );
 
-    static final Set<PostgresqlObjectId> STRING_OIDS = EnumSet.of(
+    static final Set<KingbaseESObjectId> STRING_OIDS = EnumSet.of(
         TEXT, VARCHAR, BPCHAR, NUMERIC, INT2, INT4, INT8, FLOAT4, FLOAT8, UUID
     );
 
@@ -86,16 +86,16 @@ final class KingbaseSqlServerCodecSupport {
     }
 
     static boolean isNumericOid(int dataType) {
-        return PostgresqlObjectId.isValid(dataType) && NUMERIC_OIDS.contains(PostgresqlObjectId.valueOf(dataType));
+        return KingbaseESObjectId.isValid(dataType) && NUMERIC_OIDS.contains(KingbaseESObjectId.valueOf(dataType));
     }
 
     /**
      * Decode a number from PG-wire text/binary. Unknown Kingbase OIDs fall through to text parsing
-     * (never call {@link PostgresqlObjectId#valueOf(int)} on non-catalog OIDs).
+     * (never call {@link KingbaseESObjectId#valueOf(int)} on non-catalog OIDs).
      */
     static Number decodeNumber(ByteBuf buffer, int dataType, Format format) {
-        if (format == FORMAT_BINARY && PostgresqlObjectId.isValid(dataType)) {
-            PostgresqlObjectId oid = PostgresqlObjectId.valueOf(dataType);
+        if (format == FORMAT_BINARY && KingbaseESObjectId.isValid(dataType)) {
+            KingbaseESObjectId oid = KingbaseESObjectId.valueOf(dataType);
             switch (oid) {
                 case INT2:
                     return buffer.readShort();
@@ -116,8 +116,8 @@ final class KingbaseSqlServerCodecSupport {
         if (text.isEmpty()) {
             return 0;
         }
-        if (PostgresqlObjectId.isValid(dataType)) {
-            PostgresqlObjectId oid = PostgresqlObjectId.valueOf(dataType);
+        if (KingbaseESObjectId.isValid(dataType)) {
+            KingbaseESObjectId oid = KingbaseESObjectId.valueOf(dataType);
             if (oid == FLOAT4 || oid == FLOAT8) {
                 return Double.valueOf(text);
             }
@@ -150,7 +150,7 @@ final class KingbaseSqlServerCodecSupport {
         if (dataType == fallbackOid) {
             return dataType;
         }
-        if (!PostgresqlObjectId.isValid(fallbackOid)) {
+        if (!KingbaseESObjectId.isValid(fallbackOid)) {
             return fallbackOid;
         }
         return dataType;
@@ -158,8 +158,8 @@ final class KingbaseSqlServerCodecSupport {
 
     static int resolveTextBindOid(int dataType, int fallbackOid) {
         int oid = resolveBindOid(dataType, fallbackOid);
-        if (PostgresqlObjectId.isValid(oid)) {
-            PostgresqlObjectId pg = PostgresqlObjectId.valueOf(oid);
+        if (KingbaseESObjectId.isValid(oid)) {
+            KingbaseESObjectId pg = KingbaseESObjectId.valueOf(oid);
             if (pg == TEXT || pg == VARCHAR || pg == BPCHAR || pg == CHAR) {
                 return fallbackOid;
             }
@@ -169,8 +169,8 @@ final class KingbaseSqlServerCodecSupport {
 
     static int resolveBinaryBindOid(int dataType, int fallbackOid) {
         int oid = resolveBindOid(dataType, fallbackOid);
-        if (PostgresqlObjectId.isValid(oid)) {
-            PostgresqlObjectId pg = PostgresqlObjectId.valueOf(oid);
+        if (KingbaseESObjectId.isValid(oid)) {
+            KingbaseESObjectId pg = KingbaseESObjectId.valueOf(oid);
             if (pg == BYTEA || pg == TIMESTAMP) {
                 return fallbackOid;
             }
@@ -180,7 +180,7 @@ final class KingbaseSqlServerCodecSupport {
 
     static int resolveDateBindOid(int dataType, int fallbackOid) {
         int oid = resolveBindOid(dataType, fallbackOid);
-        if (equalsPg(oid, DATE)) {
+        if (equalsProtocolType(oid, DATE)) {
             return fallbackOid;
         }
         return oid;
@@ -188,8 +188,8 @@ final class KingbaseSqlServerCodecSupport {
 
     static int resolveTimestampBindOid(int dataType, int fallbackOid) {
         int oid = resolveBindOid(dataType, fallbackOid);
-        if (PostgresqlObjectId.isValid(oid)) {
-            PostgresqlObjectId pg = PostgresqlObjectId.valueOf(oid);
+        if (KingbaseESObjectId.isValid(oid)) {
+            KingbaseESObjectId pg = KingbaseESObjectId.valueOf(oid);
             if (pg == TIMESTAMP || pg == TIMESTAMPTZ) {
                 return fallbackOid;
             }
@@ -219,8 +219,8 @@ final class KingbaseSqlServerCodecSupport {
         return value.withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime().toString().replace('T', ' ');
     }
 
-    private static boolean equalsPg(int dataType, PostgresqlObjectId expected) {
-        return PostgresqlObjectId.isValid(dataType) && PostgresqlObjectId.valueOf(dataType) == expected;
+    private static boolean equalsProtocolType(int dataType, KingbaseESObjectId expected) {
+        return KingbaseESObjectId.isValid(dataType) && KingbaseESObjectId.valueOf(dataType) == expected;
     }
 
     static abstract class AbstractSqlServerCodec<T> implements Codec<T>, CodecMetadata {
@@ -234,7 +234,7 @@ final class KingbaseSqlServerCodecSupport {
         protected final KingbaseSqlServerTypeOids typeOids;
 
         protected AbstractSqlServerCodec(ByteBufAllocator allocator, Class<T> javaType, KingbaseSqlServerType sqlserverType) {
-            this(allocator, javaType, sqlserverType, KingbaseSqlServerTypeOids.postgresqlDefaults());
+            this(allocator, javaType, sqlserverType, KingbaseSqlServerTypeOids.protocolDefaults());
         }
 
         protected AbstractSqlServerCodec(ByteBufAllocator allocator, Class<T> javaType, KingbaseSqlServerType sqlserverType,
@@ -251,8 +251,8 @@ final class KingbaseSqlServerCodecSupport {
         }
 
         @Override
-        public Iterable<? extends PostgresTypeIdentifier> getDataTypes() {
-            return Collections.singleton((PostgresTypeIdentifier)
+        public Iterable<? extends KingbaseESTypeIdentifier> getDataTypes() {
+            return Collections.singleton((KingbaseESTypeIdentifier)
                 () -> this.typeOids.encodeOid(this.sqlserverType));
         }
 
@@ -310,7 +310,11 @@ final class KingbaseSqlServerCodecSupport {
         public boolean canDecode(int dataType, Format format, Class<?> type) {
             Assert.requireNonNull(format, "format must not be null");
             Assert.requireNonNull(type, "type must not be null");
-            if (!isTarget(type, this.javaType)) {
+            if (type == Object.class) {
+                if (!this.typeOids.isDefaultNumeric(dataType, this.javaType)) {
+                    return false;
+                }
+            } else if (!isTarget(type, this.javaType)) {
                 return false;
             }
             return this.typeOids.canDecodeTextExtension(dataType, format,

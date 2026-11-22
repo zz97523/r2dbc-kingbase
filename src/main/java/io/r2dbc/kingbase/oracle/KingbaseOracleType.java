@@ -16,12 +16,12 @@
 
 package io.r2dbc.kingbase.oracle;
 
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
 
 /**
  * Logical Oracle-style types for Kingbase Oracle mode on the <strong>PostgreSQL wire</strong>.
  * <p>
- * Default encode OIDs seed from stock {@link PostgresqlObjectId}; at connect time
+ * Default encode OIDs seed from stock {@link KingbaseESObjectId}; at connect time
  * {@link KingbaseOracleTypeOids} replaces them with OIDs from {@code pg_type} when Kingbase
  * exposes Oracle-named types under non-standard OIDs.
  * <p>
@@ -30,41 +30,41 @@ import io.r2dbc.postgresql.codec.PostgresqlObjectId;
  */
 enum KingbaseOracleType {
 
-    NUMBER(PostgresqlObjectId.NUMERIC),
-    BINARY_FLOAT(PostgresqlObjectId.FLOAT4),
-    BINARY_DOUBLE(PostgresqlObjectId.FLOAT8),
-    INTEGER(PostgresqlObjectId.INT4),
-    BIGINT(PostgresqlObjectId.INT8),
-    SMALLINT(PostgresqlObjectId.INT2),
-    BOOLEAN(PostgresqlObjectId.BOOL),
-    CHAR(PostgresqlObjectId.BPCHAR),
-    VARCHAR2(PostgresqlObjectId.VARCHAR),
-    CLOB(PostgresqlObjectId.TEXT),
-    RAW(PostgresqlObjectId.BYTEA),
-    BLOB(PostgresqlObjectId.BYTEA),
+    NUMBER(KingbaseESObjectId.NUMERIC),
+    BINARY_FLOAT(KingbaseESObjectId.FLOAT4),
+    BINARY_DOUBLE(KingbaseESObjectId.FLOAT8),
+    INTEGER(KingbaseESObjectId.INT4),
+    BIGINT(KingbaseESObjectId.INT8),
+    SMALLINT(KingbaseESObjectId.INT2),
+    BOOLEAN(KingbaseESObjectId.BOOL),
+    CHAR(KingbaseESObjectId.BPCHAR),
+    VARCHAR2(KingbaseESObjectId.VARCHAR),
+    CLOB(KingbaseESObjectId.TEXT),
+    RAW(KingbaseESObjectId.BYTEA),
+    BLOB(KingbaseESObjectId.BYTEA),
     /**
      * Oracle DATE includes time-of-day; default Java mapping is {@link java.time.LocalDateTime}.
      */
-    DATE(PostgresqlObjectId.TIMESTAMP),
-    TIME(PostgresqlObjectId.TIME),
-    TIMESTAMP(PostgresqlObjectId.TIMESTAMP),
-    TIMESTAMPTZ(PostgresqlObjectId.TIMESTAMPTZ),
-    INTERVAL_DS(PostgresqlObjectId.INTERVAL),
-    INTERVAL_YM(PostgresqlObjectId.INTERVAL),
+    DATE(KingbaseESObjectId.TIMESTAMP),
+    TIME(KingbaseESObjectId.TIME),
+    TIMESTAMP(KingbaseESObjectId.TIMESTAMP),
+    TIMESTAMPTZ(KingbaseESObjectId.TIMESTAMPTZ),
+    INTERVAL_DS(KingbaseESObjectId.INTERVAL),
+    INTERVAL_YM(KingbaseESObjectId.INTERVAL),
     /** Oracle {@code TIMESTAMP WITH LOCAL TIME ZONE} → {@link java.time.LocalDateTime}. */
-    TIMESTAMP_LTZ(PostgresqlObjectId.TIMESTAMP),
+    TIMESTAMP_LTZ(KingbaseESObjectId.TIMESTAMP),
     /** Oracle {@code LONG} character type (legacy). */
-    LONG(PostgresqlObjectId.TEXT),
+    LONG(KingbaseESObjectId.TEXT),
     /** Oracle {@code LONG RAW} (legacy binary). */
-    LONG_RAW(PostgresqlObjectId.BYTEA),
+    LONG_RAW(KingbaseESObjectId.BYTEA),
     /** Oracle {@code ROWID} / {@code UROWID}. */
-    ROWID(PostgresqlObjectId.VARCHAR),
+    ROWID(KingbaseESObjectId.VARCHAR),
     /** Oracle {@code JSON} (string payload on PG wire). */
-    JSON(PostgresqlObjectId.JSON);
+    JSON(KingbaseESObjectId.JSON);
 
-    private final PostgresqlObjectId oid;
+    private final KingbaseESObjectId oid;
 
-    KingbaseOracleType(PostgresqlObjectId oid) {
+    KingbaseOracleType(KingbaseESObjectId oid) {
         this.oid = oid;
     }
 
@@ -72,7 +72,7 @@ enum KingbaseOracleType {
         return this.oid.getObjectId();
     }
 
-    PostgresqlObjectId getOid() {
+    KingbaseESObjectId getOid() {
         return this.oid;
     }
 

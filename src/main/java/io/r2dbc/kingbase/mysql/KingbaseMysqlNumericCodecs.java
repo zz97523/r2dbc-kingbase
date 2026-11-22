@@ -18,9 +18,9 @@ package io.r2dbc.kingbase.mysql;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.message.Format;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.message.Format;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -81,7 +81,7 @@ final class KingbaseMysqlNumericCodecs {
     static final class IntegerCodec extends AbstractNumericMysqlCodec<Integer> {
 
         IntegerCodec(ByteBufAllocator allocator) {
-            this(allocator, KingbaseMysqlTypeOids.postgresqlDefaults());
+            this(allocator, KingbaseMysqlTypeOids.protocolDefaults());
         }
 
         IntegerCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
@@ -141,7 +141,7 @@ final class KingbaseMysqlNumericCodecs {
     static final class BigDecimalCodec extends AbstractNumericMysqlCodec<BigDecimal> {
 
         BigDecimalCodec(ByteBufAllocator allocator) {
-            this(allocator, KingbaseMysqlTypeOids.postgresqlDefaults());
+            this(allocator, KingbaseMysqlTypeOids.protocolDefaults());
         }
 
         BigDecimalCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {

@@ -18,8 +18,8 @@ package io.r2dbc.kingbase.oracle;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.message.Format;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.message.Format;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -79,7 +79,7 @@ final class KingbaseOracleNumericCodecs {
     static final class IntegerCodec extends AbstractNumericOracleCodec<Integer> {
 
         IntegerCodec(ByteBufAllocator allocator) {
-            this(allocator, KingbaseOracleTypeOids.postgresqlDefaults());
+            this(allocator, KingbaseOracleTypeOids.protocolDefaults());
         }
 
         IntegerCodec(ByteBufAllocator allocator, KingbaseOracleTypeOids typeOids) {
@@ -131,7 +131,7 @@ final class KingbaseOracleNumericCodecs {
     static final class BigDecimalCodec extends AbstractNumericOracleCodec<BigDecimal> {
 
         BigDecimalCodec(ByteBufAllocator allocator) {
-            this(allocator, KingbaseOracleTypeOids.postgresqlDefaults());
+            this(allocator, KingbaseOracleTypeOids.protocolDefaults());
         }
 
         BigDecimalCodec(ByteBufAllocator allocator, KingbaseOracleTypeOids typeOids) {

@@ -16,10 +16,12 @@
 
 package io.r2dbc.kingbase;
 
-import io.r2dbc.postgresql.PostgresqlConnectionConfiguration;
-import io.r2dbc.postgresql.util.Assert;
+import io.r2dbc.kingbase.KingbaseESConnectionConfiguration;
+import io.r2dbc.kingbase.client.SSLMode;
+import io.r2dbc.kingbase.util.Assert;
 import org.jspecify.annotations.Nullable;
 
+import java.net.URL;
 import java.time.Duration;
 
 /**
@@ -30,9 +32,9 @@ import java.time.Duration;
  */
 public final class KingbaseConnectionConfiguration {
 
-    private final PostgresqlConnectionConfiguration delegate;
+    private final KingbaseESConnectionConfiguration delegate;
 
-    private KingbaseConnectionConfiguration(PostgresqlConnectionConfiguration delegate) {
+    private KingbaseConnectionConfiguration(KingbaseESConnectionConfiguration delegate) {
         this.delegate = Assert.requireNonNull(delegate, "delegate must not be null");
     }
 
@@ -42,7 +44,7 @@ public final class KingbaseConnectionConfiguration {
      * @param configuration postgresql configuration (includes {@code kingbaseMode})
      * @return kingbase configuration
      */
-    public static KingbaseConnectionConfiguration from(PostgresqlConnectionConfiguration configuration) {
+    public static KingbaseConnectionConfiguration from(KingbaseESConnectionConfiguration configuration) {
         return new KingbaseConnectionConfiguration(configuration);
     }
 
@@ -67,7 +69,7 @@ public final class KingbaseConnectionConfiguration {
      *
      * @return postgresql configuration
      */
-    PostgresqlConnectionConfiguration asPostgresqlConfiguration() {
+    KingbaseESConnectionConfiguration asKingbaseESConfiguration() {
         return this.delegate;
     }
 
@@ -76,7 +78,7 @@ public final class KingbaseConnectionConfiguration {
      */
     public static final class Builder {
 
-        private final PostgresqlConnectionConfiguration.Builder delegate = PostgresqlConnectionConfiguration.builder();
+        private final KingbaseESConnectionConfiguration.Builder delegate = KingbaseESConnectionConfiguration.builder();
 
         private KingbaseMode mode = KingbaseMode.AUTO;
 
@@ -126,6 +128,51 @@ public final class KingbaseConnectionConfiguration {
 
         public Builder applicationName(String applicationName) {
             this.delegate.applicationName(applicationName);
+            return this;
+        }
+
+        public Builder socket(String socket) {
+            this.delegate.socket(socket);
+            return this;
+        }
+
+        public Builder sslMode(SSLMode sslMode) {
+            this.delegate.sslMode(sslMode);
+            return this;
+        }
+
+        public Builder sslCert(String sslCert) {
+            this.delegate.sslCert(sslCert);
+            return this;
+        }
+
+        public Builder sslCert(URL sslCert) {
+            this.delegate.sslCert(sslCert);
+            return this;
+        }
+
+        public Builder sslKey(String sslKey) {
+            this.delegate.sslKey(sslKey);
+            return this;
+        }
+
+        public Builder sslKey(URL sslKey) {
+            this.delegate.sslKey(sslKey);
+            return this;
+        }
+
+        public Builder sslPassword(@Nullable CharSequence sslPassword) {
+            this.delegate.sslPassword(sslPassword);
+            return this;
+        }
+
+        public Builder sslRootCert(String sslRootCert) {
+            this.delegate.sslRootCert(sslRootCert);
+            return this;
+        }
+
+        public Builder sslRootCert(URL sslRootCert) {
+            this.delegate.sslRootCert(sslRootCert);
             return this;
         }
 

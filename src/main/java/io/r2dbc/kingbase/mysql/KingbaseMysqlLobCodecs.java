@@ -20,14 +20,14 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.codec.CodecMetadata;
-import io.r2dbc.postgresql.codec.PostgresTypeIdentifier;
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.Assert;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.codec.CodecMetadata;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.Assert;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import io.r2dbc.spi.Blob;
 import io.r2dbc.spi.Clob;
 import org.jspecify.annotations.Nullable;
@@ -43,16 +43,16 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BPCHAR;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BYTEA;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TEXT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.VARCHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BPCHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BYTEA;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TEXT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARCHAR;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.encodeText;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.nullParameter;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.resolveBindOid;
-import static io.r2dbc.kingbase.mysql.KingbaseMysqlTypeOids.equalsPg;
-import static io.r2dbc.postgresql.message.Format.FORMAT_BINARY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.mysql.KingbaseMysqlTypeOids.equalsProtocolType;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
 /**
  * Clob / Blob / SET-style codecs for Kingbase MySQL mode on the PostgreSQL wire.
@@ -81,7 +81,7 @@ final class KingbaseMysqlLobCodecs {
         private final KingbaseMysqlTypeOids typeOids;
 
         SetCodec(ByteBufAllocator allocator) {
-            this(allocator, KingbaseMysqlTypeOids.postgresqlDefaults());
+            this(allocator, KingbaseMysqlTypeOids.protocolDefaults());
         }
 
         SetCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
@@ -95,7 +95,7 @@ final class KingbaseMysqlLobCodecs {
         }
 
         @Override
-        public Iterable<? extends PostgresTypeIdentifier> getDataTypes() {
+        public Iterable<? extends KingbaseESTypeIdentifier> getDataTypes() {
             return Arrays.asList(VARCHAR, TEXT, BPCHAR);
         }
 
@@ -209,7 +209,7 @@ final class KingbaseMysqlLobCodecs {
     static final class ClobCodec extends KingbaseMysqlCodecSupport.AbstractMysqlCodec<Clob> {
 
         ClobCodec(ByteBufAllocator allocator) {
-            this(allocator, KingbaseMysqlTypeOids.postgresqlDefaults());
+            this(allocator, KingbaseMysqlTypeOids.protocolDefaults());
         }
 
         ClobCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
@@ -226,7 +226,7 @@ final class KingbaseMysqlLobCodecs {
         @Override
         Clob doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Clob> type) {
             String text;
-            if (equalsPg(dataType, BYTEA) || this.typeOids.isBinary(dataType)) {
+            if (equalsProtocolType(dataType, BYTEA) || this.typeOids.isBinary(dataType)) {
                 text = new String(readBytes(buffer, format), StandardCharsets.UTF_8);
             } else {
                 text = ByteBufUtils.decode(buffer);
@@ -258,11 +258,19 @@ final class KingbaseMysqlLobCodecs {
     static final class BlobCodec extends KingbaseMysqlCodecSupport.AbstractMysqlCodec<Blob> {
 
         BlobCodec(ByteBufAllocator allocator) {
-            this(allocator, KingbaseMysqlTypeOids.postgresqlDefaults());
+            this(allocator, KingbaseMysqlTypeOids.protocolDefaults());
         }
 
         BlobCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
             super(allocator, Blob.class, KingbaseMysqlType.BLOB, typeOids);
+        }
+
+        @Override
+        public Iterable<? extends KingbaseESTypeIdentifier> getDataTypes() {
+            return Arrays.asList(
+                (KingbaseESTypeIdentifier) () -> this.typeOids.encodeBinary(),
+                BYTEA
+            );
         }
 
         @Override

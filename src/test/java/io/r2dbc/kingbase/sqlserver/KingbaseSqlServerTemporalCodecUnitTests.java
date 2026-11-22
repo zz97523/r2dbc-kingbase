@@ -7,15 +7,15 @@
 
 package io.r2dbc.kingbase.sqlserver;
 
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.Collections;
 
-import static io.r2dbc.postgresql.client.ParameterAssert.assertThat;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
-import static io.r2dbc.postgresql.util.TestByteBufAllocator.TEST;
+import static io.r2dbc.kingbase.client.ParameterAssert.assertThat;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.util.TestByteBufAllocator.TEST;
 
 final class KingbaseSqlServerTemporalCodecUnitTests {
 

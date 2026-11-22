@@ -18,10 +18,10 @@ package io.r2dbc.kingbase.mysql;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.r2dbc.postgresql.client.EncodedParameter;
-import io.r2dbc.postgresql.codec.Codec;
-import io.r2dbc.postgresql.message.Format;
-import io.r2dbc.postgresql.util.ByteBufUtils;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.codec.Codec;
+import io.r2dbc.kingbase.message.Format;
+import io.r2dbc.kingbase.util.ByteBufUtils;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -31,6 +31,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.Year;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -39,12 +40,12 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TIMETZ;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIMETZ;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.AbstractMysqlCodec;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.decodeNumber;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.encodeText;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.resolveBindOid;
-import static io.r2dbc.kingbase.mysql.KingbaseMysqlTypeOids.equalsPg;
+import static io.r2dbc.kingbase.mysql.KingbaseMysqlTypeOids.equalsProtocolType;
 
 /**
  * Temporal codecs for Kingbase MySQL mode over the <strong>PostgreSQL wire</strong>.
@@ -201,9 +202,13 @@ final class KingbaseMysqlTemporalCodecs {
         Instant doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Instant> type) {
             String text = ByteBufUtils.decode(buffer).trim().replace(' ', 'T');
             try {
-                return Instant.parse(text.endsWith("Z") ? text : text + "Z");
-            } catch (Exception ex) {
-                return LocalDateTime.parse(text.replace("Z", "")).toInstant(ZoneOffset.UTC);
+                return Instant.parse(text);
+            } catch (RuntimeException ignored) {
+                try {
+                    return OffsetDateTime.parse(text).toInstant();
+                } catch (RuntimeException noOffset) {
+                    return LocalDateTime.parse(text).atZone(ZoneId.systemDefault()).toInstant();
+                }
             }
         }
 
@@ -236,8 +241,8 @@ final class KingbaseMysqlTemporalCodecs {
             String text = ByteBufUtils.decode(buffer).trim().replace(' ', 'T');
             try {
                 return OffsetDateTime.parse(text);
-            } catch (Exception ex) {
-                return LocalDateTime.parse(text).atOffset(ZoneOffset.UTC);
+            } catch (RuntimeException noOffset) {
+                return LocalDateTime.parse(text).atZone(ZoneId.systemDefault()).toOffsetDateTime();
             }
         }
 
@@ -293,7 +298,7 @@ final class KingbaseMysqlTemporalCodecs {
         public EncodedParameter encode(Object value, int dataType) {
             OffsetTime ot = (OffsetTime) value;
             int oid = resolveBindOid(dataType, this.typeOids.encodeTime());
-            if (equalsPg(oid, TIMETZ) || equalsPg(dataType, TIMETZ)) {
+            if (equalsProtocolType(oid, TIMETZ) || equalsProtocolType(dataType, TIMETZ)) {
                 return encodeText(this.allocator, oid, ot.toString());
             }
             // r2dbc-mysql: convert to server-zone local time; default UTC on PG wire
@@ -319,8 +324,12 @@ final class KingbaseMysqlTemporalCodecs {
             String text = ByteBufUtils.decode(buffer).trim().replace(' ', 'T');
             try {
                 return ZonedDateTime.parse(text);
-            } catch (Exception ex) {
-                return LocalDateTime.parse(text).atZone(ZoneOffset.UTC);
+            } catch (RuntimeException noZone) {
+                try {
+                    return OffsetDateTime.parse(text).toZonedDateTime();
+                } catch (RuntimeException noOffset) {
+                    return LocalDateTime.parse(text).atZone(ZoneId.systemDefault());
+                }
             }
         }
 

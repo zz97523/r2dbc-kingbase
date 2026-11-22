@@ -16,12 +16,15 @@
 
 package io.r2dbc.kingbase.sqlserver;
 
-import io.r2dbc.postgresql.api.PostgresqlConnection;
-import io.r2dbc.postgresql.codec.PostgresqlObjectId;
-import io.r2dbc.postgresql.message.Format;
+import io.r2dbc.kingbase.api.KingbaseESConnection;
+import io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier;
+import io.r2dbc.kingbase.codec.KingbaseESObjectId;
+import io.r2dbc.kingbase.message.Format;
 import io.r2dbc.spi.R2dbcNonTransientResourceException;
+import io.r2dbc.spi.R2dbcType;
 import reactor.core.publisher.Mono;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -31,33 +34,33 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BIT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BOOL;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BPCHAR;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.BYTEA;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.CHAR;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.DATE;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.FLOAT4;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.FLOAT8;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT2;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT4;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INT8;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.INTERVAL;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.MONEY;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.MONEY_ARRAY;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.NUMERIC;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.OID;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TEXT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TIME;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TIMESTAMP;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TIMESTAMPTZ;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.TIMETZ;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.UUID;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.VARBIT;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.VARCHAR;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.XML;
-import static io.r2dbc.postgresql.codec.PostgresqlObjectId.XML_ARRAY;
-import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BIT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BOOL;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BPCHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BYTEA;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.CHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.DATE;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.FLOAT4;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.FLOAT8;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT2;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT4;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT8;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INTERVAL;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.MONEY;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.MONEY_ARRAY;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.NUMERIC;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.OID;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TEXT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIME;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIMESTAMP;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIMESTAMPTZ;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIMETZ;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.UUID;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARBIT;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARCHAR;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.XML;
+import static io.r2dbc.kingbase.codec.KingbaseESObjectId.XML_ARRAY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
 /**
  * OID catalog for KingbaseES <strong>SQL Server compatibility mode</strong> on the PostgreSQL wire.
@@ -67,7 +70,7 @@ import static io.r2dbc.postgresql.message.Format.FORMAT_TEXT;
  */
 final class KingbaseSqlServerTypeOids {
 
-    private static final String PG_CATALOG = "pg_catalog";
+    private static final String SYSTEM_CATALOG = "pg_catalog";
 
     /**
      * Only single-token typenames — lookup rejects spaces.
@@ -78,7 +81,7 @@ final class KingbaseSqlServerTypeOids {
         "bit", "bool", "boolean",
         "date", "time", "datetime", "datetime2", "smalldatetime", "datetimeoffset",
         // omit bare "char" — PG internal char / T-SQL char(1) must not become encodeText default
-        "nchar", "varchar", "nvarchar", "text", "ntext", "bpchar",
+        "nchar", "varchar", "nvarchar", "text", "ntext", "bpchar", "bpcharbyte", "varcharbyte",
         "binary", "varbinary", "image", "bytea",
         "uniqueidentifier", "uuid",
         "timestamp", "rowversion",
@@ -93,9 +96,15 @@ final class KingbaseSqlServerTypeOids {
 
     private final Set<Integer> numericOids = new HashSet<>();
 
+    private final Map<Integer, Class<?>> numericJavaTypes = new HashMap<>();
+
     private final Set<Integer> textOids = new HashSet<>();
 
+    private final Set<Integer> characterOids = new HashSet<>();
+
     private final Set<Integer> binaryOids = new HashSet<>();
+
+    private final Set<Integer> rowVersionOids = new HashSet<>();
 
     private final Set<Integer> bitOids = new HashSet<>();
 
@@ -143,9 +152,9 @@ final class KingbaseSqlServerTypeOids {
     private KingbaseSqlServerTypeOids() {
     }
 
-    static KingbaseSqlServerTypeOids postgresqlDefaults() {
+    static KingbaseSqlServerTypeOids protocolDefaults() {
         KingbaseSqlServerTypeOids oids = new KingbaseSqlServerTypeOids();
-        oids.seedPostgresql();
+        oids.seedKingbaseES();
         return oids;
     }
 
@@ -153,7 +162,7 @@ final class KingbaseSqlServerTypeOids {
      * Test / fixture helper: seed OIDs as if {@code pg_type} had returned the given typenames.
      */
     public static KingbaseSqlServerTypeOids withNamedTypes(Map<String, Integer> types) {
-        KingbaseSqlServerTypeOids oids = postgresqlDefaults();
+        KingbaseSqlServerTypeOids oids = protocolDefaults();
         if (types != null) {
             types.forEach((name, oid) -> {
                 if (name != null && name.startsWith("_")) {
@@ -181,29 +190,29 @@ final class KingbaseSqlServerTypeOids {
         accept(typname, oid, namespace, arrayOid);
     }
 
-    static Mono<KingbaseSqlServerTypeOids> load(PostgresqlConnection connection) {
-        KingbaseSqlServerTypeOids oids = postgresqlDefaults();
-        return KingbaseSqlServerPgTypeLoader.loadInto(oids, connection, LOOKUP_TYPENAMES)
+    static Mono<KingbaseSqlServerTypeOids> load(KingbaseESConnection connection) {
+        KingbaseSqlServerTypeOids oids = protocolDefaults();
+        return KingbaseSqlServerTypeLoader.loadInto(oids, connection, LOOKUP_TYPENAMES)
             .thenReturn(oids)
             .onErrorMap(error -> new R2dbcNonTransientResourceException(
                 "Cannot resolve Kingbase SQL Server compatibility type OIDs", error));
     }
 
     boolean needsTextFallback() {
-        return equalsPg(this.encodeText, VARCHAR) || equalsPg(this.encodeText, TEXT)
-            || equalsPg(this.encodeText, BPCHAR) || equalsPg(this.encodeText, CHAR);
+        return equalsProtocolType(this.encodeText, VARCHAR) || equalsProtocolType(this.encodeText, TEXT)
+            || equalsProtocolType(this.encodeText, BPCHAR) || equalsProtocolType(this.encodeText, CHAR);
     }
 
     boolean needsDateFallback() {
-        return equalsPg(this.encodeDate, DATE);
+        return equalsProtocolType(this.encodeDate, DATE);
     }
 
     boolean needsBinaryFallback() {
-        return equalsPg(this.encodeBinary, BYTEA) || equalsPg(this.encodeBinary, TIMESTAMP);
+        return equalsProtocolType(this.encodeBinary, BYTEA) || equalsProtocolType(this.encodeBinary, TIMESTAMP);
     }
 
     boolean needsBitFallback() {
-        return this.encodeBitAsInt == INT2.getObjectId() || equalsPg(this.encodeBitAsInt, BIT);
+        return this.encodeBitAsInt == INT2.getObjectId() || equalsProtocolType(this.encodeBitAsInt, BIT);
     }
 
     boolean needsDatetimeFallback() {
@@ -218,12 +227,20 @@ final class KingbaseSqlServerTypeOids {
         return oid == TIMESTAMP.getObjectId() || oid == TIMESTAMPTZ.getObjectId();
     }
 
-    private void seedPostgresql() {
+    private void seedKingbaseES() {
         addAll(this.dateOids, DATE);
         addAll(this.timeOids, TIME, TIMETZ, INTERVAL);
         addAll(this.timestampOids, TIMESTAMP, TIMESTAMPTZ, DATE);
         addAll(this.numericOids, INT2, INT4, INT8, FLOAT4, FLOAT8, NUMERIC, OID);
+        this.numericJavaTypes.put(INT2.getObjectId(), Short.class);
+        this.numericJavaTypes.put(INT4.getObjectId(), Integer.class);
+        this.numericJavaTypes.put(INT8.getObjectId(), Long.class);
+        this.numericJavaTypes.put(OID.getObjectId(), Long.class);
+        this.numericJavaTypes.put(FLOAT4.getObjectId(), Float.class);
+        this.numericJavaTypes.put(FLOAT8.getObjectId(), Double.class);
+        this.numericJavaTypes.put(NUMERIC.getObjectId(), BigDecimal.class);
         addAll(this.textOids, TEXT, VARCHAR, BPCHAR);
+        addAll(this.characterOids, TEXT, VARCHAR, BPCHAR);
         addAll(this.binaryOids, BYTEA);
         addAll(this.bitOids, BIT, VARBIT, BYTEA, INT2, INT4, INT8);
         addAll(this.booleanOids, BOOL, INT2, INT4, INT8, NUMERIC);
@@ -250,20 +267,20 @@ final class KingbaseSqlServerTypeOids {
         if (typname == null) {
             return;
         }
-        boolean pgCatalog = PG_CATALOG.equals(namespace);
+        boolean systemCatalog = SYSTEM_CATALOG.equals(namespace);
         String name = typname.toLowerCase(Locale.ROOT);
         Integer previousNamedOid = this.namedOids.get(name);
-        if (previousNamedOid == null || !pgCatalog) {
+        if (previousNamedOid == null || !systemCatalog) {
             this.namedOids.put(name, oid);
         }
-        if (arrayOid > 0 && (!this.arrayOids.containsKey(name) || !pgCatalog)) {
+        if (arrayOid > 0 && (!this.arrayOids.containsKey(name) || !systemCatalog)) {
             this.arrayOids.put(name, arrayOid);
         }
         switch (name) {
             case "date":
                 this.dateOids.add(oid);
                 this.timestampOids.add(oid);
-                if (!pgCatalog) {
+                if (!systemCatalog) {
                     this.encodeDate = oid;
                 } else {
                     setEncodeDate(oid);
@@ -277,24 +294,29 @@ final class KingbaseSqlServerTypeOids {
             case "smalldatetime":
                 this.timestampOids.add(oid);
                 this.dateOids.add(oid);
-                if (!pgCatalog) {
+                if (!systemCatalog) {
                     this.encodeDatetime = oid;
                 }
                 break;
             case "datetime2":
                 this.timestampOids.add(oid);
                 this.dateOids.add(oid);
-                if (!pgCatalog) {
+                if (!systemCatalog) {
                     this.encodeDatetime2 = oid;
                 }
                 break;
             case "timestamp":
-                this.timestampOids.add(oid);
-                setEncodeTimestamp(oid);
+                if (systemCatalog) {
+                    this.timestampOids.add(oid);
+                    setEncodeTimestamp(oid);
+                } else {
+                    this.binaryOids.add(oid);
+                    this.rowVersionOids.add(oid);
+                }
                 break;
             case "datetimeoffset":
                 this.timestampOids.add(oid);
-                if (!pgCatalog) {
+                if (!systemCatalog) {
                     this.encodeTimestamptz = oid;
                 } else {
                     setEncodeTimestamptz(oid);
@@ -303,7 +325,7 @@ final class KingbaseSqlServerTypeOids {
             case "bit":
                 this.bitOids.add(oid);
                 this.booleanOids.add(oid);
-                if (!pgCatalog) {
+                if (!systemCatalog) {
                     this.encodeBitAsInt = oid;
                     this.encodeBoolean = oid;
                 } else {
@@ -313,18 +335,29 @@ final class KingbaseSqlServerTypeOids {
                 break;
             case "tinyint":
             case "smallint":
+                addNumericType(oid, Short.class);
+                break;
             case "int":
             case "integer":
+                addNumericType(oid, Integer.class);
+                break;
             case "bigint":
+                addNumericType(oid, Long.class);
+                break;
             case "real":
+                addNumericType(oid, Float.class);
+                break;
             case "float":
             case "double":
+                addNumericType(oid, Double.class);
+                break;
             case "decimal":
             case "numeric":
+                addNumericType(oid, BigDecimal.class);
+                break;
             case "smallmoney":
-                this.numericOids.add(oid);
-                this.bitOids.add(oid);
-                this.booleanOids.add(oid);
+                addNumericType(oid, BigDecimal.class);
+                this.moneyOids.add(oid);
                 break;
             case "money":
                 this.moneyOids.add(oid);
@@ -332,14 +365,16 @@ final class KingbaseSqlServerTypeOids {
                 break;
             case "nchar":
                 this.textOids.add(oid);
+                this.characterOids.add(oid);
                 this.dateOids.add(oid);
                 this.timeOids.add(oid);
                 this.timestampOids.add(oid);
-                setPreferredEncodeText(oid, pgCatalog);
+                setPreferredEncodeText(oid, systemCatalog);
                 break;
             case "varchar":
                 this.textOids.add(oid);
-                if (!pgCatalog) {
+                this.characterOids.add(oid);
+                if (!systemCatalog) {
                     this.encodeText = oid;
                 } else {
                     setEncodeText(oid, VARCHAR);
@@ -347,33 +382,48 @@ final class KingbaseSqlServerTypeOids {
                 break;
             case "char":
                 this.textOids.add(oid);
+                this.characterOids.add(oid);
                 break;
             case "bpchar":
                 this.textOids.add(oid);
+                this.characterOids.add(oid);
                 setEncodeText(oid, BPCHAR);
                 break;
-            case "nvarchar":
+            case "bpcharbyte":
+            case "varcharbyte":
                 this.textOids.add(oid);
+                this.characterOids.add(oid);
                 this.dateOids.add(oid);
                 this.timeOids.add(oid);
                 this.timestampOids.add(oid);
-                setPreferredEncodeText(oid, pgCatalog);
+                break;
+            case "nvarchar":
+                this.textOids.add(oid);
+                this.characterOids.add(oid);
+                this.dateOids.add(oid);
+                this.timeOids.add(oid);
+                this.timestampOids.add(oid);
+                setPreferredEncodeText(oid, systemCatalog);
                 break;
             case "ntext":
                 this.textOids.add(oid);
+                this.characterOids.add(oid);
                 this.dateOids.add(oid);
                 this.timeOids.add(oid);
                 this.timestampOids.add(oid);
                 setEncodeText(oid, TEXT);
                 break;
             case "text":
-            case "clob":
-            case "nclob":
                 this.textOids.add(oid);
+                this.characterOids.add(oid);
                 this.dateOids.add(oid);
                 this.timeOids.add(oid);
                 this.timestampOids.add(oid);
                 setEncodeText(oid, TEXT);
+                break;
+            case "clob":
+            case "nclob":
+                this.textOids.add(oid);
                 break;
             case "binary":
             case "varbinary":
@@ -387,6 +437,7 @@ final class KingbaseSqlServerTypeOids {
                 break;
             case "rowversion":
                 this.binaryOids.add(oid);
+                this.rowVersionOids.add(oid);
                 this.bitOids.add(oid);
                 setEncodeBinary(oid, BYTEA);
                 break;
@@ -417,13 +468,20 @@ final class KingbaseSqlServerTypeOids {
         }
     }
 
+    private void addNumericType(int oid, Class<?> javaType) {
+        this.numericOids.add(oid);
+        this.bitOids.add(oid);
+        this.booleanOids.add(oid);
+        this.numericJavaTypes.put(oid, javaType);
+    }
+
     int oid(String typname) {
         Integer oid = this.namedOids.get(typname.toLowerCase(Locale.ROOT));
         return oid == null ? 0 : oid;
     }
 
     /**
-     * Prefer Kingbase SQL Server-mode OIDs over stock {@link PostgresqlObjectId} catalog values.
+     * Prefer Kingbase SQL Server-mode OIDs over stock {@link KingbaseESObjectId} catalog values.
      * {@code pg_type} often returns both (e.g. {@code nvarchar} + {@code pg_catalog.varchar}).
      */
     private void setEncodeDate(int oid) {
@@ -450,14 +508,17 @@ final class KingbaseSqlServerTypeOids {
         }
     }
 
-    private void setEncodeText(int oid, PostgresqlObjectId pgDefault) {
-        if (preferEncodeOid(this.encodeText, oid, pgDefault)) {
+    private void setEncodeText(int oid, KingbaseESObjectId protocolDefault) {
+        if (!KingbaseESObjectId.isValid(this.encodeText) && !KingbaseESObjectId.isValid(oid)) {
+            return;
+        }
+        if (preferEncodeOid(this.encodeText, oid, protocolDefault)) {
             this.encodeText = oid;
         }
     }
 
-    private void setEncodeBinary(int oid, PostgresqlObjectId pgDefault) {
-        if (preferEncodeOid(this.encodeBinary, oid, pgDefault)) {
+    private void setEncodeBinary(int oid, KingbaseESObjectId protocolDefault) {
+        if (preferEncodeOid(this.encodeBinary, oid, protocolDefault)) {
             this.encodeBinary = oid;
         }
     }
@@ -480,8 +541,8 @@ final class KingbaseSqlServerTypeOids {
         }
     }
 
-    private void setPreferredEncodeText(int oid, boolean pgCatalog) {
-        if (!pgCatalog) {
+    private void setPreferredEncodeText(int oid, boolean systemCatalog) {
+        if (!systemCatalog) {
             this.encodeText = oid;
         } else {
             setEncodeText(oid, VARCHAR);
@@ -512,10 +573,10 @@ final class KingbaseSqlServerTypeOids {
         }
     }
 
-    private static boolean preferEncodeOid(int current, int candidate, PostgresqlObjectId pgDefault) {
-        int pgOid = pgDefault.getObjectId();
-        boolean currentIsStock = current == pgOid;
-        boolean candidateIsStock = isStockPgOid(candidate, pgDefault);
+    private static boolean preferEncodeOid(int current, int candidate, KingbaseESObjectId protocolDefault) {
+        int protocolOid = protocolDefault.getObjectId();
+        boolean currentIsStock = current == protocolOid;
+        boolean candidateIsStock = isStockProtocolOid(candidate, protocolDefault);
         if (currentIsStock && !candidateIsStock) {
             return true;
         }
@@ -525,8 +586,8 @@ final class KingbaseSqlServerTypeOids {
         return true;
     }
 
-    private static boolean isStockPgOid(int oid, PostgresqlObjectId pgDefault) {
-        return PostgresqlObjectId.isValid(oid) && PostgresqlObjectId.valueOf(oid) == pgDefault;
+    private static boolean isStockProtocolOid(int oid, KingbaseESObjectId protocolDefault) {
+        return KingbaseESObjectId.isValid(oid) && KingbaseESObjectId.valueOf(oid) == protocolDefault;
     }
 
     boolean isDate(int oid) {
@@ -545,12 +606,24 @@ final class KingbaseSqlServerTypeOids {
         return this.numericOids.contains(oid);
     }
 
+    boolean isDefaultNumeric(int oid, Class<?> javaType) {
+        return javaType.equals(this.numericJavaTypes.get(oid));
+    }
+
     boolean isText(int oid) {
         return this.textOids.contains(oid);
     }
 
+    boolean isCharacter(int oid) {
+        return this.characterOids.contains(oid);
+    }
+
     boolean isBinary(int oid) {
-        return this.binaryOids.contains(oid) || equalsPg(oid, BYTEA);
+        return this.binaryOids.contains(oid) || equalsProtocolType(oid, BYTEA);
+    }
+
+    boolean isRowVersion(int oid) {
+        return this.rowVersionOids.contains(oid);
     }
 
     boolean isBit(int oid) {
@@ -559,6 +632,10 @@ final class KingbaseSqlServerTypeOids {
 
     boolean isBoolean(int oid) {
         return this.booleanOids.contains(oid);
+    }
+
+    boolean isDefaultBoolean(int oid) {
+        return oid == this.encodeBitAsInt || equalsProtocolType(oid, BOOL);
     }
 
     boolean isUuid(int oid) {
@@ -668,8 +745,118 @@ final class KingbaseSqlServerTypeOids {
         return oid == null ? 0 : oid;
     }
 
+    KingbaseESTypeIdentifier r2dbcType(R2dbcType type) {
+        final int oid;
+        switch (type) {
+            case NCHAR:
+                oid = firstOid(this.encodeText, "nchar", "nvarchar", "bpcharbyte");
+                break;
+            case CHAR:
+                oid = firstOid(this.encodeText, "bpcharbyte", "nchar", "bpchar");
+                break;
+            case NVARCHAR:
+                oid = firstOid(this.encodeText, "nvarchar", "ntext", "varcharbyte");
+                break;
+            case VARCHAR:
+                oid = firstOid(this.encodeText, "varcharbyte", "nvarchar", "varchar");
+                break;
+            case CLOB:
+                oid = firstOid(this.encodeText, "text", "ntext", "varcharbyte");
+                break;
+            case NCLOB:
+                oid = firstOid(this.encodeText, "ntext", "text", "nvarchar");
+                break;
+            case BOOLEAN:
+                oid = this.encodeBoolean;
+                break;
+            case BINARY:
+                oid = firstOid(this.encodeBinary, "binary", "varbinary", "bytea");
+                break;
+            case VARBINARY:
+                oid = firstOid(this.encodeBinary, "varbinary", "binary", "bytea");
+                break;
+            case BLOB:
+                oid = firstOid(this.encodeBinary, "image", "varbinary", "binary", "bytea");
+                break;
+            case TINYINT:
+                oid = firstOid(INT2.getObjectId(), "tinyint", "smallint");
+                break;
+            case SMALLINT:
+                oid = firstOid(INT2.getObjectId(), "smallint", "tinyint");
+                break;
+            case INTEGER:
+                oid = firstOid(INT4.getObjectId(), "int", "integer");
+                break;
+            case BIGINT:
+                oid = firstOid(INT8.getObjectId(), "bigint");
+                break;
+            case NUMERIC:
+            case DECIMAL:
+                oid = firstOid(NUMERIC.getObjectId(), "numeric", "decimal");
+                break;
+            case REAL:
+                oid = firstOid(FLOAT4.getObjectId(), "real");
+                break;
+            case FLOAT:
+            case DOUBLE:
+                oid = firstOid(FLOAT8.getObjectId(), "float", "double");
+                break;
+            case DATE:
+                oid = this.encodeDate;
+                break;
+            case TIME:
+            case TIME_WITH_TIME_ZONE:
+                oid = this.encodeTime;
+                break;
+            case TIMESTAMP:
+                oid = encodeLocalDateTime();
+                break;
+            case TIMESTAMP_WITH_TIME_ZONE:
+                oid = encodeOffsetDateTime();
+                break;
+            default:
+                oid = KingbaseESObjectId.valueOf(type).getObjectId();
+                break;
+        }
+        return () -> oid;
+    }
+
+    private int firstOid(int fallback, String... names) {
+        for (String name : names) {
+            int oid = oid(name);
+            if (oid > 0 && !isSystemCatalogAlias(name, oid)) {
+                return oid;
+            }
+        }
+        return fallback;
+    }
+
+    private static boolean isSystemCatalogAlias(String name, int oid) {
+        if (!KingbaseESObjectId.isValid(oid)) {
+            return false;
+        }
+        KingbaseESObjectId protocolType = KingbaseESObjectId.valueOf(oid);
+        return protocolType.name().equalsIgnoreCase(name)
+            || ("int".equals(name) && protocolType == INT4)
+            || ("float".equals(name) && protocolType == FLOAT8);
+    }
+
     int encodeOid(KingbaseSqlServerType type) {
         switch (type) {
+            case TINYINT:
+                return firstOid(INT2.getObjectId(), "tinyint", "smallint");
+            case SMALLINT:
+                return firstOid(INT2.getObjectId(), "smallint", "tinyint");
+            case INT:
+                return firstOid(INT4.getObjectId(), "int", "integer");
+            case BIGINT:
+                return firstOid(INT8.getObjectId(), "bigint");
+            case REAL:
+                return firstOid(FLOAT4.getObjectId(), "real");
+            case FLOAT:
+                return firstOid(FLOAT8.getObjectId(), "float", "double");
+            case DECIMAL:
+                return firstOid(NUMERIC.getObjectId(), "numeric", "decimal");
             case BIT:
                 return this.encodeBitAsInt;
             case BOOLEAN:
@@ -711,19 +898,19 @@ final class KingbaseSqlServerTypeOids {
         if (categoryMatch) {
             return true;
         }
-        return format == FORMAT_TEXT && !PostgresqlObjectId.isValid(dataType);
+        return format == FORMAT_TEXT && !KingbaseESObjectId.isValid(dataType);
     }
 
-    static boolean equalsPg(int dataType, PostgresqlObjectId expected) {
-        return PostgresqlObjectId.isValid(dataType) && PostgresqlObjectId.valueOf(dataType) == expected;
+    static boolean equalsProtocolType(int dataType, KingbaseESObjectId expected) {
+        return KingbaseESObjectId.isValid(dataType) && KingbaseESObjectId.valueOf(dataType) == expected;
     }
 
-    static boolean isPgOid(int dataType, Set<PostgresqlObjectId> set) {
-        return PostgresqlObjectId.isValid(dataType) && set.contains(PostgresqlObjectId.valueOf(dataType));
+    static boolean isProtocolOid(int dataType, Set<KingbaseESObjectId> set) {
+        return KingbaseESObjectId.isValid(dataType) && set.contains(KingbaseESObjectId.valueOf(dataType));
     }
 
-    private static void addAll(Set<Integer> target, PostgresqlObjectId... ids) {
-        for (PostgresqlObjectId id : ids) {
+    private static void addAll(Set<Integer> target, KingbaseESObjectId... ids) {
+        for (KingbaseESObjectId id : ids) {
             target.add(id.getObjectId());
         }
     }

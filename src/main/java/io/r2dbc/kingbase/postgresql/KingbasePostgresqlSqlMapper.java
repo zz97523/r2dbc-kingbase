@@ -22,7 +22,7 @@ import io.r2dbc.kingbase.KingbaseSqlMapper;
  * PostgreSQL-mode SQL mapper for KingbaseES.
  * <p>
  * Application SQL is already PostgreSQL-oriented; the wire protocol lives in
- * {@code io.r2dbc.postgresql}, so this mapper is identity (no rewrite).
+ * {@code io.r2dbc.kingbase}, so this mapper is identity (no rewrite).
  */
 public final class KingbasePostgresqlSqlMapper implements KingbaseSqlMapper {
 

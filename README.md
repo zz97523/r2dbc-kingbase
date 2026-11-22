@@ -18,7 +18,7 @@ This driver provides the following features:
 * Execution of prepared statements with bindings
 * Execution of batch statements without bindings
 * Read and write support for a majority of data types (see [Data Type Mapping](#data-type-mapping) for details)
-* Fetching of `REFCURSOR` using `io.r2dbc.postgresql.api.RefCursor`
+* Fetching of `REFCURSOR` using `io.r2dbc.kingbase.api.RefCursor`
 * Extension points to register `Codec`s to handle additional PostgreSQL data types
 
 Next steps:
@@ -118,7 +118,7 @@ Mono<Connection> connectionMono = Mono.from(connectionFactory.create());
 Map<String, String> options = new HashMap<>();
 options.put("lock_timeout", "10s");
 
-PostgresqlConnectionFactory connectionFactory = new PostgresqlConnectionFactory(PostgresqlConnectionConfiguration.builder()
+KingbaseESConnectionFactory connectionFactory = new KingbaseESConnectionFactory(KingbaseESConnectionConfiguration.builder()
     .host("...")
     .port(5432)  // optional, defaults to 5432
     .username("...")
@@ -196,10 +196,10 @@ r2dbc:postgresql:failover://user:foo@host1:5433,host2:5432,host3?targetServerTyp
 
 ## Cursors
 
-R2DBC Postgres supports both, the [simple](https://www.postgresql.org/docs/current/protocol-flow.html#id-1.10.5.7.4)
+R2DBC KingbaseES supports both, the [simple](https://www.postgresql.org/docs/current/protocol-flow.html#id-1.10.5.7.4)
 and [extended](https://www.postgresql.org/docs/current/protocol-flow.html#PROTOCOL-FLOW-EXT-QUERY) message flow.
 
-Cursored fetching is activated by configuring a `fetchSize`. Postgres cursors are valid for the duration of a transaction. R2DBC can use cursors in auto-commit mode (`Execute` and `Flush`) to not
+Cursored fetching is activated by configuring a `fetchSize`. KingbaseES cursors are valid for the duration of a transaction. R2DBC can use cursors in auto-commit mode (`Execute` and `Flush`) to not
 require an explicit transaction (`BEGIN…COMMIT/ROLLBACK`). Newer pgpool versions don't support this feature. To work around this limitation, either use explicit transactions when configuring a fetch
 size or enable compatibility mode. Compatibility mode avoids cursors in auto-commit mode (`Execute` with no limit + `Sync`). Cursors in a transaction use `Execute` (with fetch size as limit) + `Sync`
 as message flow.
@@ -210,17 +210,17 @@ Listen and Notify provide a simple form of signal or inter-process communication
 sender (notify) and the receiver (listen). The following example uses two connections to illustrate how they work together:
 
 ```java
-PostgresqlConnection sender = …;
-PostgresqlConnection receiver = …;
+KingbaseESConnection sender = …;
+KingbaseESConnection receiver = …;
 
 Flux<Notification> listen = receiver.createStatement("LISTEN mymessage")
                                 .execute()
-                                .flatMap(PostgresqlResult::getRowsUpdated)
+                                .flatMap(KingbaseESResult::getRowsUpdated)
         .thenMany(receiver.getNotifications());
 
         Mono<Void> notify = sender.createStatement("NOTIFY mymessage, 'Hello World'")
         .execute()
-        .flatMap(PostgresqlResult::getRowsUpdated)
+        .flatMap(KingbaseESResult::getRowsUpdated)
         .then();
 ```
 
@@ -229,7 +229,7 @@ subscription.
 
 ## Transaction Definitions
 
-Postgres supports additional options when starting a transaction. In particular, the following options can be specified:
+KingbaseES supports additional options when starting a transaction. In particular, the following options can be specified:
 
 * Isolation Level (`isolationLevel`) (reset after the transaction to previous value)
 * Transaction Mutability (`readOnly`)
@@ -238,9 +238,9 @@ Postgres supports additional options when starting a transaction. In particular,
 These options can be specified upon transaction begin to start the transaction and apply options in a single command roundtrip:
 
 ```java
-PostgresqlConnection connection= …;
+KingbaseESConnection connection= …;
 
-        connection.beginTransaction(PostgresTransactionDefinition.from(IsolationLevel.SERIALIZABLE).readOnly().notDeferrable());
+        connection.beginTransaction(KingbaseESTransactionDefinition.from(IsolationLevel.SERIALIZABLE).readOnly().notDeferrable());
 ```
 
 See also: https://www.postgresql.org/docs/current/sql-begin.html
@@ -248,7 +248,7 @@ See also: https://www.postgresql.org/docs/current/sql-begin.html
 ## JSON/JSONB support
 
 PostgreSQL supports JSON by storing values in `JSON`/`JSONB` columns. These values can be consumed and written using the regular R2DBC SPI and by using driver-specific extensions with
-the `io.r2dbc.postgresql.codec.Json` type.
+the `io.r2dbc.kingbase.codec.Json` type.
 
 You can choose from two approaches:
 
@@ -297,7 +297,7 @@ connection.createStatement("SELECT my_json FROM my_table")
 
 The following types are supported for JSON exchange:
 
-* `io.r2dbc.postgresql.codec.Json`
+* `io.r2dbc.kingbase.codec.Json`
 * `ByteBuf` (must be released after usage to avoid memory leaks)
 * `ByteBuffer`
 * `byte[]`
@@ -319,17 +319,17 @@ If you want to send individual `String`-values in a CITEXT-compatible way, then 
 
 ```java
 connection.createStatement("SELECT ci FROM test WHERE ci = $1")
-            .bind("$1", Parameters.in(PostgresqlObjectId.UNSPECIFIED, "Hello"))
+            .bind("$1", Parameters.in(KingbaseESObjectId.UNSPECIFIED, "Hello"))
             .execute();
 ```
 
-If you do not have control over the created SQL or you want to send all `String` values in a CITEXT-compatible way, then you can customize the driver configuration by registering a `StringCodec` to send `String` values with the `UNSPECIFIED` OID to let Postgres infer the value type from the provided values:
+If you do not have control over the created SQL or you want to send all `String` values in a CITEXT-compatible way, then you can customize the driver configuration by registering a `StringCodec` to send `String` values with the `UNSPECIFIED` OID to let KingbaseES infer the value type from the provided values:
                       
 ```java
-Builder builder = PostgresqlConnectionConfiguration.builder();
+Builder builder = KingbaseESConnectionConfiguration.builder();
 
 builder.codecRegistrar((connection, allocator, registry) -> {
-    registry.addFirst(new StringCodec(allocator, PostgresqlObjectId.UNSPECIFIED, PostgresqlObjectId.VARCHAR_ARRAY));
+    registry.addFirst(new StringCodec(allocator, KingbaseESObjectId.UNSPECIFIED, KingbaseESObjectId.VARCHAR_ARRAY));
     return Mono.empty();
 });
 ```
@@ -346,7 +346,7 @@ Since cursors are stateful, they must be closed once they are no longer in use.
 connection.createStatement("SELECT show_cities_multiple()").execute()
     .flatMap(result -> result.map((row, rowMetadata) -> row.get(0, RefCursor.class)))
     .flatMap(cursor -> {
-        Mono<PostgresResult> data = cursor.fetch()
+        Mono<KingbaseESResult> data = cursor.fetch()
             .flatMap(…)
             .then(rc.close());
         return data;
@@ -361,7 +361,7 @@ In PostgreSQL, logical decoding is implemented by decoding the contents of the w
 
 Consuming the replication stream is a four-step process:
 
-1. Obtain a replication connection via `PostgresqlConnectionFactory.replication()`.
+1. Obtain a replication connection via `KingbaseESConnectionFactory.replication()`.
 2. Create a replication slot (physical/logical).
 3. Initiate replication using the replication slot.
 4. Once the replication stream is set up, you can consume and map the binary data using `ReplicationStream.map(…)`.
@@ -371,7 +371,7 @@ On application shutdown, `close()` the `ReplicationStream`.
 Note that a connection is busy once the replication is active and a connection can have at most one active replication stream.  
 
 ```java
-Mono<PostgresqlReplicationConnection> replicationMono = connectionFactory.replication();
+Mono<KingbaseESReplicationConnection> replicationMono = connectionFactory.replication();
 
 // later:
 ReplicationSlotRequest request = ReplicationSlotRequest.logical()
@@ -394,11 +394,11 @@ Flux<T> replicationStream = replicationConnection.startReplication(replicationRe
 });
 ```
 
-## Postgres Enum Types
+## KingbaseES Enum Types
 
-Applications may make use of Postgres enumerated types by using `EnumCodec` to map custom types to Java `enum` types. 
-`EnumCodec` requires the Postgres OID and the Java to map enum values to the Postgres protocol and to materialize Enum instances from Postgres results. 
-You can configure a `CodecRegistrar` through `EnumCodec.builder()` for one or more enumeration type mappings. Make sure to use different Java enum types otherwise the driver is not able to distinguish between Postgres OIDs. 
+Applications may make use of KingbaseES enumerated types by using `EnumCodec` to map custom types to Java `enum` types. 
+`EnumCodec` requires the KingbaseES OID and the Java to map enum values to the KingbaseES protocol and to materialize Enum instances from KingbaseES results. 
+You can configure a `CodecRegistrar` through `EnumCodec.builder()` for one or more enumeration type mappings. Make sure to use different Java enum types otherwise the driver is not able to distinguish between KingbaseES OIDs. 
 
 Example:
 
@@ -419,7 +419,7 @@ enum MyEnumType {
 **Codec Registration:**
 
 ```java
-PostgresqlConnectionConfiguration.builder()
+KingbaseESConnectionConfiguration.builder()
         .codecRegistrar(EnumCodec.builder().withEnum("my_enum",MyEnumType.class).build());
 ```
 
@@ -479,7 +479,7 @@ This reference table shows the type mapping between [PostgreSQL][p] and Java dat
 | [`xml`][psql-xml-ref]                            | Not yet supported.                                                                                                                                                                                                                                                                                       |
 | [`vector`][psql-vector-ref]                      | **`Vector`**, [`float[]`][java-float-ref]                                                                                                                                                                                                                                                                | 
 
-**Note on `Integer` `oid` usage**: Postgres OIDs are unsigned 32 bit integers. Make sure to consider how Java represents unsigned integers when working with large OID values or convert the value to
+**Note on `Integer` `oid` usage**: KingbaseES OIDs are unsigned 32 bit integers. Make sure to consider how Java represents unsigned integers when working with large OID values or convert the value to
 `long` through `Integer.toUnsignedLong(int)`.
 
 Types in **bold** indicate the native (default) Java type.
@@ -600,26 +600,26 @@ This driver accepts the following extensions:
 
 * `CodecRegistrar` to contribute `Codec`s for PostgreSQL ObjectIDs. 
 
-Extensions can be registered programmatically using `PostgresConnectionConfiguration` or discovered using Java's `ServiceLoader` mechanism (from `META-INF/services/io.r2dbc.postgresql.extension.Extension`).
+Extensions can be registered programmatically using `KingbaseESConnectionConfiguration` or discovered using Java's `ServiceLoader` mechanism (from `META-INF/services/io.r2dbc.kingbase.extension.Extension`).
 
-The driver ships with built-in dynamic codecs (e.g. `hstore`, PostGIS `geometry`) that are registered during the connection handshake depending on their availability while connecting. Note that Postgres extensions registered after a connection was established require a reconnect to initialize the codec. 
+The driver ships with built-in dynamic codecs (e.g. `hstore`, PostGIS `geometry`) that are registered during the connection handshake depending on their availability while connecting. Note that KingbaseES extensions registered after a connection was established require a reconnect to initialize the codec. 
 
 ## Logging
 If SL4J is on the classpath, it will be used. Otherwise, there are two possible fallbacks: Console or `java.util.logging.Logger`). By default, the Console fallback is used. To use the JDK loggers, set the `reactor.logging.fallback` System property to `JDK`.
 
 Logging facilities:
 
-* Driver Logging (`io.r2dbc.postgresql`)
-* Query Logging (`io.r2dbc.postgresql.QUERY` on `DEBUG` level)
-* Connection Context (`io.r2dbc.postgresql.client.ConnectionContext`)
+* Driver Logging (`io.r2dbc.kingbase`)
+* Query Logging (`io.r2dbc.kingbase.QUERY` on `DEBUG` level)
+* Connection Context (`io.r2dbc.kingbase.client.ConnectionContext`)
     * `DEBUG` level enables connection and process identifiers in log messages and exceptions (`[cid: 0x1][pid: 109]`)
     * `TRACE` level enables socket information (remote and local addresses) to the connection context (`[cid: 0x1][pid: 109][id: 0x79dfc4d4, L:/127.0.0.1:49391 - R:localhost/127.0.0.1:49366]`)
-* Parameters' values Logging (`io.r2dbc.postgresql.PARAM` on `DEBUG` level)
-* Transport Logging (`io.r2dbc.postgresql.client`)
+* Parameters' values Logging (`io.r2dbc.kingbase.PARAM` on `DEBUG` level)
+* Transport Logging (`io.r2dbc.kingbase.client`)
     * `DEBUG` enables `Message` exchange logging
     * `TRACE` enables traffic logging
     
-Logging that is associated with a connection reports the logical connection id (`cid`) which is a driver-local connection counter and the Postgres Process Id (`pid`) once the connection handshake finishes.
+Logging that is associated with a connection reports the logical connection id (`cid`) which is a driver-local connection counter and the KingbaseES Process Id (`pid`) once the connection handshake finishes.
     
 ## Getting Help
 

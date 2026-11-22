@@ -1,0 +1,185 @@
+/*
+ * Copyright 2021 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package io.r2dbc.kingbase.codec;
+
+import io.netty.buffer.ByteBuf;
+import io.r2dbc.kingbase.client.EncodedParameter;
+import io.r2dbc.kingbase.client.ParameterAssert;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static io.r2dbc.kingbase.client.EncodedParameter.NULL_VALUE;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
+import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.util.ByteBufUtils.encode;
+import static io.r2dbc.kingbase.util.TestByteBufAllocator.TEST;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+/**
+ * Abstract class for unit testing {@link ArrayCodec}s. It provides
+ * generic tests for array codecs.
+ */
+abstract class AbstractArrayCodecUnitTests<T> {
+
+    ArrayCodec<T> codec;
+
+    abstract ArrayCodec<T> createInstance();
+
+    @BeforeEach
+    void setUp() {
+        codec = createInstance();
+    }
+
+    abstract KingbaseESObjectId getKingbaseESObjectId();
+
+    abstract KingbaseESObjectId getArrayKingbaseESObjectId();
+
+    abstract ByteBuf getSingleDimensionBinaryArray();
+
+    abstract ByteBuf getTwoDimensionBinaryArray();
+
+    abstract Class<? extends T[]> getSingleDimensionArrayType();
+
+    abstract Class<? extends T[][]> getTwoDimensionArrayType();
+
+    abstract T[] getExpectedSingleDimensionArray();
+
+    abstract T[][] getExpectedTwoDimensionArray();
+
+    abstract String getSingleDimensionStringInput();
+
+    abstract String getTwoDimensionStringInput();
+
+    @Test
+    void decodeItem() {
+        T[] expected = getExpectedSingleDimensionArray();
+        assertThat(codec.decode(getSingleDimensionBinaryArray(), getArrayKingbaseESObjectId().getObjectId(), FORMAT_BINARY, getSingleDimensionArrayType()))
+            .isEqualTo(expected);
+        assertThat(codec.decode(encode(TEST, getSingleDimensionStringInput()), getArrayKingbaseESObjectId().getObjectId(), FORMAT_TEXT, getSingleDimensionArrayType()))
+            .isEqualTo(expected);
+    }
+
+    @Test
+    void decodeItem_textArray() {
+        assertThat(codec.decode(encode(TEST, getSingleDimensionStringInput()), getArrayKingbaseESObjectId().getObjectId(), FORMAT_TEXT, getSingleDimensionArrayType()))
+            .isEqualTo(getExpectedSingleDimensionArray());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void decodeItem_emptyArray() {
+        T[][] empty = (T[][]) new Object[][]{};
+        assertThat(codec.decode(encode(TEST, "{}"), getArrayKingbaseESObjectId().getObjectId(), FORMAT_TEXT, getTwoDimensionArrayType()))
+            .isEqualTo(empty);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void decodeItem_emptyBinaryArray() {
+        ByteBuf buf = TEST
+            .buffer()
+            .writeInt(0)
+            .writeInt(0)
+            .writeInt(getKingbaseESObjectId().getObjectId());
+
+        T[][] empty = (T[][]) new Object[][]{};
+        assertThat(codec.decode(buf, getArrayKingbaseESObjectId().getObjectId(), FORMAT_BINARY, getTwoDimensionArrayType()))
+            .isEqualTo(empty);
+    }
+
+    @Test
+    void decodeItem_expectedLessDimensionsInArray() {
+        assertThatIllegalArgumentException()
+            .isThrownBy(() -> codec.decode(encode(TEST, "{" + getSingleDimensionStringInput() + "}"), getArrayKingbaseESObjectId().getObjectId(), FORMAT_TEXT, getSingleDimensionArrayType()))
+            .withMessage("Dimensions mismatch: 1 expected, but 2 returned from DB");
+    }
+
+    @Test
+    void decodeItem_expectedLessDimensionsInBinaryArray() {
+        assertThatIllegalArgumentException()
+            .isThrownBy(() -> codec.decode(getTwoDimensionBinaryArray(), getArrayKingbaseESObjectId().getObjectId(), FORMAT_BINARY, getSingleDimensionArrayType()))
+            .withMessage("Dimensions mismatch: 1 expected, but 2 returned from DB");
+    }
+
+    @Test
+    void decodeItem_expectedMoreDimensionsInArray() {
+        assertThatIllegalArgumentException()
+            .isThrownBy(() -> codec.decode(encode(TEST, getSingleDimensionStringInput()), getArrayKingbaseESObjectId().getObjectId(), FORMAT_TEXT, getTwoDimensionArrayType()))
+            .withMessage("Dimensions mismatch: 2 expected, but 1 returned from DB");
+    }
+
+    @Test
+    void decodeItem_expectedMoreDimensionsInBinaryArray() {
+        assertThatIllegalArgumentException()
+            .isThrownBy(() -> codec.decode(getSingleDimensionBinaryArray(), getArrayKingbaseESObjectId().getObjectId(), FORMAT_BINARY, getTwoDimensionArrayType()))
+            .withMessage("Dimensions mismatch: 2 expected, but 1 returned from DB");
+    }
+
+    @Test
+    void decodeItem_twoDimensionalArrayWithNull() {
+        assertThat(codec.decode(encode(TEST, getTwoDimensionStringInput()), getArrayKingbaseESObjectId().getObjectId(), FORMAT_TEXT, getTwoDimensionArrayType()))
+            .isEqualTo(getExpectedTwoDimensionArray());
+    }
+
+    @Test
+    void decodeItem_twoDimensionalBinaryArrayWithNull() {
+        assertThat(codec.decode(getTwoDimensionBinaryArray(), getArrayKingbaseESObjectId().getObjectId(), FORMAT_BINARY, getTwoDimensionArrayType()))
+            .isEqualTo(getExpectedTwoDimensionArray());
+    }
+
+    @Test
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    void decodeObject() {
+        Codec genericCodec = codec;
+        assertThat(genericCodec.canDecode(getArrayKingbaseESObjectId().getObjectId(), FORMAT_TEXT, Object.class)).isTrue();
+        T[] expected = getExpectedSingleDimensionArray();
+
+        assertThat(genericCodec.decode(getSingleDimensionBinaryArray(), getArrayKingbaseESObjectId().getObjectId(), FORMAT_BINARY, Object.class))
+            .isEqualTo(expected);
+        assertThat(genericCodec.decode(encode(TEST, getSingleDimensionStringInput()), getArrayKingbaseESObjectId().getObjectId(), FORMAT_TEXT, Object.class))
+            .isEqualTo(expected);
+    }
+
+    @Test
+    void doCanDecode() {
+        assertThat(codec.doCanDecode(getKingbaseESObjectId(), FORMAT_TEXT)).isFalse();
+        assertThat(codec.doCanDecode(getArrayKingbaseESObjectId(), FORMAT_TEXT)).isTrue();
+        assertThat(codec.doCanDecode(getArrayKingbaseESObjectId(), FORMAT_BINARY)).isTrue();
+    }
+
+    @Test
+    void doCanDecodeNoType() {
+        assertThatIllegalArgumentException().isThrownBy(() -> codec.doCanDecode(null, null))
+            .withMessage("type must not be null");
+    }
+
+    @Test
+    void encodeArray() {
+        ParameterAssert.assertThat(codec.encodeArray(() -> encode(TEST, getSingleDimensionStringInput()), getArrayKingbaseESObjectId()))
+            .hasFormat(FORMAT_TEXT)
+            .hasType(getArrayKingbaseESObjectId().getObjectId())
+            .hasValue(encode(TEST, getSingleDimensionStringInput()));
+    }
+
+    @Test
+    void encodeNull() {
+        ParameterAssert.assertThat(codec.encodeNull())
+            .isEqualTo(new EncodedParameter(FORMAT_BINARY, getArrayKingbaseESObjectId().getObjectId(), NULL_VALUE));
+    }
+
+}

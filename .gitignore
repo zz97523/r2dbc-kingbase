@@ -49,17 +49,3 @@ hs_err_pid*
 
 # JEnv
 .java-version
-
-/settings.xml
-
-/client.key
-/client.crt
-
-**/client.key
-**/client.crt
-
-**/*.key
-**/*.crt
-
-**/*.key
-**/*.crt
