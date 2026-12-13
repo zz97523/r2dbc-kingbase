@@ -33,7 +33,8 @@ public class Vector {
     private final float[] vec;
 
     private Vector(float[] vec) {
-        this.vec = Assert.requireNonNull(vec, "Vector must not be null");
+        float[] source = Assert.requireNonNull(vec, "Vector must not be null");
+        this.vec = Arrays.copyOf(source, source.length);
     }
 
     /**

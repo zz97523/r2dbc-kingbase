@@ -40,6 +40,7 @@ final class KingbaseOracleCodecs {
 
         codecs.addAll(KingbaseOracleNumericCodecs.create(allocator, typeOids));
         codecs.add(new KingbaseOracleBooleanCodec(allocator, typeOids));
+        codecs.add(new KingbaseOracleBitSetCodec(allocator));
         codecs.addAll(KingbaseOracleTemporalCodecs.create(allocator, typeOids));
         codecs.add(new KingbaseOracleTextBinaryCodecs.StringCodec(allocator, typeOids));
         codecs.add(new KingbaseOracleTextBinaryCodecs.RowIdCodec(allocator, typeOids));

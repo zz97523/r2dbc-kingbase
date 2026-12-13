@@ -289,7 +289,7 @@ final class KingbaseMysqlTextBinaryCodecs {
     static final class BitSetCodec extends AbstractMysqlCodec<BitSet> {
 
         BitSetCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
-            super(allocator, BitSet.class, KingbaseMysqlType.BIT, typeOids);
+            super(allocator, BitSet.class, KingbaseMysqlType.VARBIT, typeOids);
         }
 
         @Override
@@ -307,10 +307,75 @@ final class KingbaseMysqlTextBinaryCodecs {
                     return BitSet.valueOf(new long[]{bits});
                 }
                 if (format == FORMAT_BINARY && (oid == BYTEA || oid == BIT || oid == VARBIT)) {
+                    if (oid == BIT || oid == VARBIT) {
+                        int bitLength = buffer.readInt();
+                        BitSet result = new BitSet(bitLength);
+                        for (int bit = 0; bit < bitLength; bit++) {
+                            int byteIndex = bit / 8;
+                            int bitInByte = 7 - bit % 8;
+                            if ((buffer.getUnsignedByte(buffer.readerIndex() + byteIndex) & (1 << bitInByte)) != 0) {
+                                result.set(bitLength - 1 - bit);
+                            }
+                        }
+                        return result;
+                    }
                     byte[] bytes = ByteBufUtil.getBytes(buffer);
                     reverse(bytes);
                     return BitSet.valueOf(bytes);
                 }
+            } else if (format == FORMAT_BINARY && this.typeOids.isBit(dataType)) {
+                if (buffer.readableBytes() >= Long.BYTES) {
+                    long bitLengthValue = buffer.getLong(buffer.readerIndex());
+                    int payloadLength = bitLengthValue > Integer.MAX_VALUE ? -1 : ((int) bitLengthValue + 7) / 8;
+                    if (bitLengthValue >= 0 && payloadLength == buffer.readableBytes() - Long.BYTES) {
+                        int bitLength = (int) bitLengthValue;
+                        int payloadIndex = buffer.readerIndex() + Long.BYTES;
+                        BitSet result = new BitSet(bitLength);
+                        for (int bit = 0; bit < bitLength; bit++) {
+                            int byteIndex = bit / 8;
+                            int bitInByte = 7 - bit % 8;
+                            if ((buffer.getUnsignedByte(payloadIndex + byteIndex) & (1 << bitInByte)) != 0) {
+                                result.set(bitLength - 1 - bit);
+                            }
+                        }
+                        return result;
+                    }
+                }
+                if (buffer.readableBytes() >= Integer.BYTES) {
+                    int bitLength = buffer.getInt(buffer.readerIndex());
+                    int payloadLength = (bitLength + 7) / 8;
+                    if (bitLength >= 0 && payloadLength == buffer.readableBytes() - Integer.BYTES) {
+                        int payloadIndex = buffer.readerIndex() + Integer.BYTES;
+                        BitSet result = new BitSet(bitLength);
+                        for (int bit = 0; bit < bitLength; bit++) {
+                            int byteIndex = bit / 8;
+                            int bitInByte = 7 - bit % 8;
+                            if ((buffer.getUnsignedByte(payloadIndex + byteIndex) & (1 << bitInByte)) != 0) {
+                                result.set(bitLength - 1 - bit);
+                            }
+                        }
+                        return result;
+                    }
+                }
+                byte[] bytes = ByteBufUtil.getBytes(buffer);
+                boolean bitText = bytes.length > 0;
+                for (byte value : bytes) {
+                    if (value != '0' && value != '1') {
+                        bitText = false;
+                        break;
+                    }
+                }
+                if (bitText) {
+                    BitSet result = new BitSet(bytes.length);
+                    for (int i = 0; i < bytes.length; i++) {
+                        if (bytes[bytes.length - 1 - i] == '1') {
+                            result.set(i);
+                        }
+                    }
+                    return result;
+                }
+                reverse(bytes);
+                return BitSet.valueOf(bytes);
             } else if (this.typeOids.isNumeric(dataType)) {
                 long bits = KingbaseMysqlCodecSupport.decodeNumber(buffer, dataType, format).longValue();
                 return BitSet.valueOf(new long[]{bits});
@@ -336,15 +401,19 @@ final class KingbaseMysqlTextBinaryCodecs {
 
         @Override
         public EncodedParameter encode(Object value) {
-            return encode(value, this.typeOids.encodeBitAsInt());
+            return encode(value, this.typeOids.encodeVarbit());
         }
 
         @Override
         public EncodedParameter encode(Object value, int dataType) {
             BitSet set = (BitSet) value;
-            long bits = set.isEmpty() ? 0L : set.toLongArray()[0];
-            int oid = resolveBindOid(dataType, this.typeOids.encodeBitAsInt());
-            return encodeText(this.allocator, oid, Long.toString(bits));
+            int oid = resolveBindOid(dataType, this.typeOids.encodeVarbit());
+            int length = Math.max(1, set.length());
+            StringBuilder bits = new StringBuilder(length);
+            for (int i = length - 1; i >= 0; i--) {
+                bits.append(set.get(i) ? '1' : '0');
+            }
+            return encodeText(this.allocator, oid, bits.toString());
         }
 
         private static void reverse(byte[] bytes) {

@@ -44,7 +44,11 @@ class KingbaseESSqlParser {
     }
 
     public static ParsedSql parse(String sql) {
-        List<ParsedSql.Token> tokens = tokenize(sql);
+        return parse(sql, KingbaseMode.POSTGRESQL);
+    }
+
+    static ParsedSql parse(String sql, KingbaseMode mode) {
+        List<ParsedSql.Token> tokens = tokenize(sql, mode);
         List<ParsedSql.Statement> statements = new ArrayList<>();
         LinkedList<Boolean> functionBodyList = null;
 
@@ -107,7 +111,7 @@ class KingbaseESSqlParser {
         return sequence.length() > index + 1;
     }
 
-    private static List<ParsedSql.Token> tokenize(String sql) {
+    private static List<ParsedSql.Token> tokenize(String sql, KingbaseMode mode) {
         List<ParsedSql.Token> tokens = new ArrayList<>();
         int i = 0;
         while (i < sql.length()) {
@@ -118,12 +122,33 @@ class KingbaseESSqlParser {
                 i++;
                 continue;
             }
-            switch (c) {
+            if (mode == KingbaseMode.ORACLE && (c == 'q' || c == 'Q')
+                && hasNextToken(sql, i) && peekNext(sql, i) == '\'') {
+                token = getOracleAlternativeQuoteToken(sql, i);
+            }
+            switch (token == null ? c : '\0') {
                 case '\'': // "Standard" string constant
-                    token = getStandardQuoteToken(sql, i);
+                    token = mode == KingbaseMode.MYSQL
+                        ? getMysqlQuoteToken(sql, i)
+                        : getStandardQuoteToken(sql, i);
                     break;
                 case '\"': // Quoted Identifier
                     token = getQuotedIdentifierToken(sql, i);
+                    break;
+                case '`': // MySQL quoted identifier
+                    if (mode == KingbaseMode.MYSQL) {
+                        token = getDelimitedIdentifierToken(sql, i, '`');
+                    }
+                    break;
+                case '[': // SQL Server quoted identifier
+                    if (mode == KingbaseMode.SQLSERVER) {
+                        token = getSqlServerDelimitedIdentifierToken(sql, i);
+                    }
+                    break;
+                case '#': // MySQL line comment
+                    if (mode == KingbaseMode.MYSQL) {
+                        token = getCommentToLineEndToken(sql, i);
+                    }
                     break;
                 case '-': // Possible start of double-dash comment
                     if (hasNextToken(sql, i) && peekNext(sql, i) == '-') {
@@ -156,6 +181,88 @@ class KingbaseESSqlParser {
             tokens.add(token);
         }
         return tokens;
+    }
+
+    private static ParsedSql.Token getOracleAlternativeQuoteToken(String sql, int beginIndex) {
+        if (beginIndex + 2 >= sql.length()) {
+            return null;
+        }
+        char opening = sql.charAt(beginIndex + 2);
+        char closing;
+        switch (opening) {
+            case '[':
+                closing = ']';
+                break;
+            case '{':
+                closing = '}';
+                break;
+            case '(':
+                closing = ')';
+                break;
+            case '<':
+                closing = '>';
+                break;
+            default:
+                closing = opening;
+        }
+        for (int i = beginIndex + 3; i + 1 < sql.length(); i++) {
+            if (sql.charAt(i) == closing && sql.charAt(i + 1) == '\'') {
+                return new ParsedSql.Token(ParsedSql.TokenType.STRING_CONSTANT,
+                    sql.substring(beginIndex, i + 2));
+            }
+        }
+        throw new IllegalArgumentException("Sql cannot be parsed: unclosed Oracle alternative quote "
+            + "(quote opened at index " + beginIndex + ") in statement: " + sql);
+    }
+
+    private static ParsedSql.Token getMysqlQuoteToken(String sql, int beginIndex) {
+        for (int i = beginIndex + 1; i < sql.length(); i++) {
+            char c = sql.charAt(i);
+            if (c == '\\' && i + 1 < sql.length()) {
+                i++;
+                continue;
+            }
+            if (c == '\'') {
+                if (i + 1 < sql.length() && sql.charAt(i + 1) == '\'') {
+                    i++;
+                    continue;
+                }
+                return new ParsedSql.Token(ParsedSql.TokenType.STRING_CONSTANT,
+                    sql.substring(beginIndex, i + 1));
+            }
+        }
+        throw new IllegalArgumentException("Sql cannot be parsed: unclosed MySQL string "
+            + "(quote opened at index " + beginIndex + ") in statement: " + sql);
+    }
+
+    private static ParsedSql.Token getDelimitedIdentifierToken(String sql, int beginIndex, char delimiter) {
+        for (int i = beginIndex + 1; i < sql.length(); i++) {
+            if (sql.charAt(i) == delimiter) {
+                if (i + 1 < sql.length() && sql.charAt(i + 1) == delimiter) {
+                    i++;
+                    continue;
+                }
+                return new ParsedSql.Token(ParsedSql.TokenType.QUOTED_IDENTIFIER,
+                    sql.substring(beginIndex, i + 1));
+            }
+        }
+        throw new IllegalArgumentException("Sql cannot be parsed: unclosed quoted identifier "
+            + "(quote opened at index " + beginIndex + ") in statement: " + sql);
+    }
+
+    private static ParsedSql.Token getSqlServerDelimitedIdentifierToken(String sql, int beginIndex) {
+        for (int i = beginIndex + 1; i < sql.length(); i++) {
+            if (sql.charAt(i) == ']') {
+                if (i + 1 < sql.length() && sql.charAt(i + 1) == ']') {
+                    i++;
+                    continue;
+                }
+                return new ParsedSql.Token(ParsedSql.TokenType.QUOTED_IDENTIFIER,
+                    sql.substring(beginIndex, i + 1));
+            }
+        }
+        throw new IllegalArgumentException("Sql cannot be parsed: unclosed SQL Server quoted identifier "
+            + "(quote opened at index " + beginIndex + ") in statement: " + sql);
     }
 
     private static ParsedSql.Token getDefaultToken(String sql, int beginIndex) {

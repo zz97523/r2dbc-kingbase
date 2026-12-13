@@ -42,6 +42,7 @@ import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -120,7 +121,7 @@ public final class KingbaseESConnectionFactory implements ConnectionFactory {
 
     private Mono<KingbaseESConnection> doCreateConnection(boolean forReplication, ConnectionStrategy connectionStrategy) {
         ZoneId defaultZone = TimeZone.getDefault().toZoneId();
-        return connectionStrategy.connect()
+        Mono<KingbaseESConnection> connectionMono = connectionStrategy.connect()
             .flatMap(client -> {
                 DefaultCodecs codecs = new DefaultCodecs(client.getByteBufAllocator(),
                     this.configuration.isPreferAttachedBuffers(),
@@ -146,6 +147,9 @@ public final class KingbaseESConnectionFactory implements ConnectionFactory {
             .as(Operators::discardOnCancel)
             .single()
             .doOnDiscard(KingbaseESConnection.class, connection -> connection.close().subscribe());
+
+        Duration connectTimeout = this.configuration.getConnectTimeout();
+        return connectTimeout == null ? connectionMono : connectionMono.timeout(connectTimeout);
     }
 
     private boolean isReplicationConnection() {

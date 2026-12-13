@@ -82,7 +82,7 @@ final class KingbaseMysqlTypeOids {
 
     /** MySQL-mode typenames commonly present in Kingbase {@code pg_type}. */
     private static final List<String> LOOKUP_TYPENAMES = Collections.unmodifiableList(Arrays.asList(
-        "date", "time", "datetime", "timestamp", "year", "bit",
+        "date", "time", "timetz", "datetime", "timestamp", "timestamptz", "year", "bit", "varbit",
         "tinyint", "int1", "smallint", "mediumint", "int3", "middleint",
         "int", "integer", "bigint", "int unsigned", "bigint unsigned",
         "float", "double", "decimal", "numeric", "money",
@@ -92,7 +92,7 @@ final class KingbaseMysqlTypeOids {
         "blob", "tinyblob", "mediumblob", "longblob", "bytea",
         "clob", "nclob", "bpcharbyte", "varcharbyte", "rowid",
         "bool", "boolean",
-        "enum", "set", "json", "jsonb", "xml", "point"
+        "enum", "set", "json", "jsonb", "xml", "point", "cidr"
     ));
 
     private final Set<Integer> dateOids = new HashSet<>();
@@ -112,6 +112,8 @@ final class KingbaseMysqlTypeOids {
     private final Set<Integer> binaryOids = new HashSet<>();
 
     private final Set<Integer> bitOids = new HashSet<>();
+
+    private final Set<Integer> cidrOids = new HashSet<>();
 
     private final Set<Integer> yearOids = new HashSet<>();
 
@@ -141,7 +143,11 @@ final class KingbaseMysqlTypeOids {
 
     private int encodeTime = TIME.getObjectId();
 
+    private int encodeTimetz = TIMETZ.getObjectId();
+
     private int encodeTimestamp = TIMESTAMP.getObjectId();
+
+    private int encodeMysqlTimestamp = TIMESTAMPTZ.getObjectId();
 
     private int encodeTimestamptz = TIMESTAMPTZ.getObjectId();
 
@@ -156,6 +162,8 @@ final class KingbaseMysqlTypeOids {
     private int encodeBigintUnsigned = NUMERIC.getObjectId();
 
     private int encodeBitAsInt = INT8.getObjectId();
+
+    private int encodeVarbit = VARBIT.getObjectId();
 
     private int encodeText = VARCHAR.getObjectId();
 
@@ -275,6 +283,12 @@ final class KingbaseMysqlTypeOids {
                     this.encodeTime = oid;
                 }
                 break;
+            case "timetz":
+                this.timeOids.add(oid);
+                if (!systemCatalog || !KingbaseESObjectId.isValid(oid)) {
+                    this.encodeTimetz = oid;
+                }
+                break;
             case "datetime":
                 this.timestampOids.add(oid);
                 this.dateOids.add(oid);
@@ -284,8 +298,13 @@ final class KingbaseMysqlTypeOids {
                 break;
             case "timestamp":
                 this.timestampOids.add(oid);
-                // Prefer datetime for LocalDateTime binds when both exist (JDBC: datetime vs timestamp)
                 if (!systemCatalog) {
+                    this.encodeMysqlTimestamp = oid;
+                }
+                break;
+            case "timestamptz":
+                this.timestampOids.add(oid);
+                if (!systemCatalog || !KingbaseESObjectId.isValid(oid)) {
                     this.encodeTimestamptz = oid;
                 }
                 break;
@@ -300,6 +319,12 @@ final class KingbaseMysqlTypeOids {
             case "bit":
                 this.bitOids.add(oid);
                 this.booleanOids.add(oid);
+                break;
+            case "varbit":
+                this.bitOids.add(oid);
+                if (!systemCatalog || !KingbaseESObjectId.isValid(oid)) {
+                    this.encodeVarbit = oid;
+                }
                 break;
             case "money":
                 this.moneyOids.add(oid);
@@ -354,10 +379,8 @@ final class KingbaseMysqlTypeOids {
                 this.dateOids.add(oid);
                 this.timeOids.add(oid);
                 this.timestampOids.add(oid);
-                // Prefer unbounded text types for default string encode
-                if ("text".equals(name) || "longtext".equals(name) || "mediumtext".equals(name)
-                    || "tinytext".equals(name) || "clob".equals(name) || "nclob".equals(name)
-                    || this.encodeText == VARCHAR.getObjectId()) {
+                // Length-constrained domains must not replace the unbounded TEXT parameter type.
+                if ("text".equals(name)) {
                     this.encodeText = oid;
                 }
                 break;
@@ -410,6 +433,9 @@ final class KingbaseMysqlTypeOids {
                 this.pointOids.add(oid);
                 this.encodePoint = oid;
                 break;
+            case "cidr":
+                this.cidrOids.add(oid);
+                break;
             default:
                 break;
         }
@@ -455,6 +481,10 @@ final class KingbaseMysqlTypeOids {
 
     boolean isBit(int oid) {
         return this.bitOids.contains(oid);
+    }
+
+    boolean isCidr(int oid) {
+        return this.cidrOids.contains(oid);
     }
 
     boolean isYear(int oid) {
@@ -505,8 +535,16 @@ final class KingbaseMysqlTypeOids {
         return this.encodeTime;
     }
 
+    int encodeTimetz() {
+        return this.encodeTimetz;
+    }
+
     int encodeTimestamp() {
         return this.encodeTimestamp;
+    }
+
+    int encodeMysqlTimestamp() {
+        return this.encodeMysqlTimestamp;
     }
 
     int encodeTimestamptz() {
@@ -527,6 +565,10 @@ final class KingbaseMysqlTypeOids {
 
     int encodeBitAsInt() {
         return this.encodeBitAsInt;
+    }
+
+    int encodeVarbit() {
+        return this.encodeVarbit;
     }
 
     int encodeText() {
@@ -615,14 +657,16 @@ final class KingbaseMysqlTypeOids {
                 oid = this.encodeDate;
                 break;
             case TIME:
-            case TIME_WITH_TIME_ZONE:
                 oid = this.encodeTime;
+                break;
+            case TIME_WITH_TIME_ZONE:
+                oid = this.encodeTimetz;
                 break;
             case TIMESTAMP:
                 oid = this.encodeTimestamp;
                 break;
             case TIMESTAMP_WITH_TIME_ZONE:
-                oid = this.encodeTimestamptz;
+                oid = this.encodeMysqlTimestamp;
                 break;
             default:
                 oid = KingbaseESObjectId.valueOf(type).getObjectId();
@@ -661,15 +705,21 @@ final class KingbaseMysqlTypeOids {
                 return this.encodeMoney;
             case BIT:
                 return encodeBitAsInt();
+            case VARBIT:
+                return encodeVarbit();
             case YEAR:
                 return this.encodeYear;
             case DATE:
                 return this.encodeDate;
             case TIME:
                 return this.encodeTime;
+            case TIMETZ:
+                return this.encodeTimetz;
             case DATETIME:
                 return this.encodeTimestamp;
             case TIMESTAMP:
+                return this.encodeMysqlTimestamp;
+            case TIMESTAMPTZ:
                 return this.encodeTimestamptz;
             case VARCHAR:
             case TEXT:

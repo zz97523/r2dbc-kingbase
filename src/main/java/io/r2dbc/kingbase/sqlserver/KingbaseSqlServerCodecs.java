@@ -65,8 +65,15 @@ final class KingbaseSqlServerCodecs {
         codecs.add(money);
         codecs.add(new KingbaseSqlServerBooleanCodec(allocator, typeOids));
         codecs.add(new KingbaseSqlServerTextBinaryCodecs.UuidCodec(allocator, typeOids));
+        codecs.add(new KingbaseSqlServerTextBinaryCodecs.CidrCodec(typeOids));
         codecs.add(new KingbaseSqlServerTextBinaryCodecs.BitSetCodec(allocator, typeOids));
         codecs.addAll(KingbaseSqlServerTemporalCodecs.create(allocator, typeOids));
+        codecs.add(KingbaseSqlServerJavaTimeCodecs.dayOfWeek(allocator, typeOids));
+        codecs.add(KingbaseSqlServerJavaTimeCodecs.month(allocator, typeOids));
+        codecs.add(KingbaseSqlServerJavaTimeCodecs.year(allocator, typeOids));
+        codecs.add(KingbaseSqlServerJavaTimeCodecs.monthDay(allocator, typeOids));
+        codecs.add(KingbaseSqlServerJavaTimeCodecs.yearMonth(allocator, typeOids));
+        codecs.add(KingbaseSqlServerJavaTimeCodecs.period(allocator, typeOids));
         codecs.add(xml);
         codecs.add(new KingbaseSqlServerTextBinaryCodecs.StringCodec(allocator, typeOids));
         codecs.add(new KingbaseSqlServerTextBinaryCodecs.EnumCodec(allocator, typeOids));

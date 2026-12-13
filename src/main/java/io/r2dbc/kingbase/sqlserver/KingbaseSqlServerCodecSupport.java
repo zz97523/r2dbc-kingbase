@@ -31,6 +31,7 @@ import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -93,23 +94,35 @@ final class KingbaseSqlServerCodecSupport {
      * Decode a number from PG-wire text/binary. Unknown Kingbase OIDs fall through to text parsing
      * (never call {@link KingbaseESObjectId#valueOf(int)} on non-catalog OIDs).
      */
-    static Number decodeNumber(ByteBuf buffer, int dataType, Format format) {
-        if (format == FORMAT_BINARY && KingbaseESObjectId.isValid(dataType)) {
-            KingbaseESObjectId oid = KingbaseESObjectId.valueOf(dataType);
+    static Number decodeNumber(ByteBuf buffer, int dataType, Format format,
+                               KingbaseSqlServerTypeOids typeOids) {
+        if (format == FORMAT_BINARY) {
+            if (dataType == typeOids.oid("tinyint")) {
+                return buffer.readUnsignedByte();
+            }
+            KingbaseESObjectId oid = typeOids.binaryProtocolType(dataType);
+            if (oid == null) {
+                oid = KingbaseESObjectId.isValid(dataType) ? KingbaseESObjectId.valueOf(dataType) : null;
+            }
+            if (oid != null) {
             switch (oid) {
                 case INT2:
                     return buffer.readShort();
                 case INT4:
-                case OID:
                     return buffer.readInt();
+                case OID:
+                    return buffer.readUnsignedInt();
                 case INT8:
                     return buffer.readLong();
                 case FLOAT4:
                     return buffer.readFloat();
                 case FLOAT8:
                     return buffer.readDouble();
+                case NUMERIC:
+                    return decodeBinaryNumeric(buffer);
                 default:
                     break;
+            }
             }
         }
         String text = ByteBufUtils.decode(buffer).trim();
@@ -127,6 +140,30 @@ final class KingbaseSqlServerCodecSupport {
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException("Cannot decode number from '" + text + "'", ex);
         }
+    }
+
+    private static BigDecimal decodeBinaryNumeric(ByteBuf buffer) {
+        short digitCount = buffer.readShort();
+        if (digitCount == 0) {
+            return BigDecimal.ZERO;
+        }
+        short weight = buffer.readShort();
+        short sign = buffer.readShort();
+        short scale = buffer.readShort();
+        StringBuilder value = new StringBuilder((sign != 0 ? 1 : 0) + 2 + digitCount * 4);
+        if (sign != 0) {
+            value.append('-');
+        }
+        value.append("0.");
+        for (int i = 0; i < digitCount; i++) {
+            String digit = Short.toString(buffer.readShort());
+            for (int padding = digit.length(); padding < 4; padding++) {
+                value.append('0');
+            }
+            value.append(digit);
+        }
+        return new BigDecimal(value.toString()).movePointRight((weight + 1) * 4)
+            .setScale(scale, RoundingMode.DOWN);
     }
 
     static EncodedParameter encodeText(ByteBufAllocator allocator, int oid, String text) {

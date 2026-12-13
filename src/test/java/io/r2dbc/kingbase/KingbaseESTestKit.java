@@ -25,7 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.jdbc.core.JdbcOperations;
 
-import static io.r2dbc.kingbase.KingbaseESConnectionFactoryProvider.LEGACY_DRIVER;
+import static io.r2dbc.kingbase.KingbaseConnectionFactoryProvider.KINGBASE_DRIVER;
 import static io.r2dbc.spi.ConnectionFactoryOptions.DATABASE;
 import static io.r2dbc.spi.ConnectionFactoryOptions.DRIVER;
 import static io.r2dbc.spi.ConnectionFactoryOptions.HOST;
@@ -42,7 +42,8 @@ final class KingbaseESTestKit implements TestKit<String> {
     static final KingbaseESServerExtension SERVER = new KingbaseESServerExtension();
 
     private final ConnectionFactory connectionFactory = ConnectionFactories.get(ConnectionFactoryOptions.builder()
-        .option(DRIVER, LEGACY_DRIVER)
+        .option(DRIVER, KINGBASE_DRIVER)
+        .option(KingbaseConnectionFactoryProvider.MODE, KingbaseMode.POSTGRESQL)
         .option(DATABASE, SERVER.getDatabase())
         .option(HOST, SERVER.getHost())
         .option(PORT, SERVER.getPort())

@@ -46,6 +46,7 @@ import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.decodeNumber;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.encodeText;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlCodecSupport.resolveBindOid;
 import static io.r2dbc.kingbase.mysql.KingbaseMysqlTypeOids.equalsProtocolType;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
 
 /**
  * Temporal codecs for Kingbase MySQL mode over the <strong>PostgreSQL wire</strong>.
@@ -55,11 +56,39 @@ import static io.r2dbc.kingbase.mysql.KingbaseMysqlTypeOids.equalsProtocolType;
  */
 final class KingbaseMysqlTemporalCodecs {
 
+    private static final LocalDateTime PG_EPOCH = LocalDate.of(2000, 1, 1).atStartOfDay();
+
+    private static final Instant PG_EPOCH_INSTANT = PG_EPOCH.toInstant(ZoneOffset.UTC);
+
+    private static final long MICROS_PER_SECOND = 1_000_000L;
+
     private static final Pattern DURATION_TEXT = Pattern.compile(
         "^([+-])?(?:(\\d+)\\s+days?\\s+)?(\\d+):([0-5]\\d):([0-5]\\d)(?:\\.(\\d{1,9}))?$",
         Pattern.CASE_INSENSITIVE);
 
     private KingbaseMysqlTemporalCodecs() {
+    }
+
+    private static LocalDateTime decodeBinaryTimestamp(ByteBuf buffer) {
+        long micros = buffer.readLong();
+        return PG_EPOCH.plusSeconds(Math.floorDiv(micros, MICROS_PER_SECOND))
+            .plusNanos(Math.floorMod(micros, MICROS_PER_SECOND) * 1_000L);
+    }
+
+    private static Instant decodeBinaryInstant(ByteBuf buffer) {
+        long micros = buffer.readLong();
+        return PG_EPOCH_INSTANT.plusSeconds(Math.floorDiv(micros, MICROS_PER_SECOND))
+            .plusNanos(Math.floorMod(micros, MICROS_PER_SECOND) * 1_000L);
+    }
+
+    private static LocalTime decodeBinaryTime(ByteBuf buffer) {
+        return LocalTime.ofNanoOfDay(buffer.readLong() * 1_000L);
+    }
+
+    private static OffsetTime decodeBinaryOffsetTime(ByteBuf buffer) {
+        LocalTime localTime = decodeBinaryTime(buffer);
+        int offsetSeconds = -buffer.readInt();
+        return OffsetTime.of(localTime, ZoneOffset.ofTotalSeconds(offsetSeconds));
     }
 
     static List<Codec<?>> create(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
@@ -91,6 +120,12 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         LocalDate doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends LocalDate> type) {
+            if (format == FORMAT_BINARY) {
+                if (buffer.readableBytes() == Integer.BYTES) {
+                    return LocalDate.of(2000, 1, 1).plusDays(buffer.readInt());
+                }
+                return decodeBinaryTimestamp(buffer).toLocalDate();
+            }
             String text = ByteBufUtils.decode(buffer).trim();
             if (text.contains(" ")) {
                 return LocalDateTime.parse(text.replace(' ', 'T')).toLocalDate();
@@ -125,6 +160,12 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         LocalTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends LocalTime> type) {
+            if (format == FORMAT_BINARY) {
+                if (this.typeOids.isTime(dataType) && !this.typeOids.isTimestamp(dataType)) {
+                    return decodeBinaryTime(buffer);
+                }
+                return decodeBinaryTimestamp(buffer).toLocalTime();
+            }
             String text = ByteBufUtils.decode(buffer).trim();
             if (text.contains(" ")) {
                 return LocalDateTime.parse(text.replace(' ', 'T')).toLocalTime();
@@ -159,6 +200,9 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         LocalDateTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends LocalDateTime> type) {
+            if (format == FORMAT_BINARY) {
+                return decodeBinaryTimestamp(buffer);
+            }
             String text = ByteBufUtils.decode(buffer).trim().replace(' ', 'T');
             if (text.length() == 10) {
                 return LocalDate.parse(text).atStartOfDay();
@@ -200,6 +244,9 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         Instant doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Instant> type) {
+            if (format == FORMAT_BINARY) {
+                return decodeBinaryInstant(buffer);
+            }
             String text = ByteBufUtils.decode(buffer).trim().replace(' ', 'T');
             try {
                 return Instant.parse(text);
@@ -214,12 +261,12 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         public EncodedParameter encode(Object value) {
-            return encode(value, this.typeOids.encodeTimestamptz());
+            return encode(value, this.typeOids.encodeMysqlTimestamp());
         }
 
         @Override
         public EncodedParameter encode(Object value, int dataType) {
-            int oid = resolveBindOid(dataType, this.typeOids.encodeTimestamptz());
+            int oid = resolveBindOid(dataType, this.typeOids.encodeMysqlTimestamp());
             return encodeText(this.allocator, oid, value.toString());
         }
     }
@@ -227,7 +274,7 @@ final class KingbaseMysqlTemporalCodecs {
     static final class OffsetDateTimeCodec extends AbstractMysqlCodec<OffsetDateTime> {
 
         OffsetDateTimeCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
-            super(allocator, OffsetDateTime.class, KingbaseMysqlType.TIMESTAMP, typeOids);
+            super(allocator, OffsetDateTime.class, KingbaseMysqlType.TIMESTAMPTZ, typeOids);
         }
 
         @Override
@@ -238,6 +285,9 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         OffsetDateTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends OffsetDateTime> type) {
+            if (format == FORMAT_BINARY) {
+                return decodeBinaryInstant(buffer).atZone(ZoneId.systemDefault()).toOffsetDateTime();
+            }
             String text = ByteBufUtils.decode(buffer).trim().replace(' ', 'T');
             try {
                 return OffsetDateTime.parse(text);
@@ -266,7 +316,12 @@ final class KingbaseMysqlTemporalCodecs {
     static final class OffsetTimeCodec extends AbstractMysqlCodec<OffsetTime> {
 
         OffsetTimeCodec(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
-            super(allocator, OffsetTime.class, KingbaseMysqlType.TIME, typeOids);
+            super(allocator, OffsetTime.class, KingbaseMysqlType.TIMETZ, typeOids);
+        }
+
+        @Override
+        public Iterable<? extends io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier> getDataTypes() {
+            return java.util.Arrays.asList(io.r2dbc.kingbase.codec.KingbaseESObjectId.TIME, TIMETZ);
         }
 
         @Override
@@ -278,9 +333,18 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         OffsetTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends OffsetTime> type) {
+            if (format == FORMAT_BINARY) {
+                return decodeBinaryOffsetTime(buffer);
+            }
             String text = ByteBufUtils.decode(buffer).trim();
             if (text.contains(" ")) {
                 text = text.substring(text.indexOf(' ') + 1);
+            }
+            int length = text.length();
+            if (length >= 3 && (text.charAt(length - 3) == '+' || text.charAt(length - 3) == '-')
+                && Character.isDigit(text.charAt(length - 2))
+                && Character.isDigit(text.charAt(length - 1))) {
+                text = text + ":00";
             }
             try {
                 return OffsetTime.parse(text);
@@ -291,13 +355,13 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         public EncodedParameter encode(Object value) {
-            return encode(value, this.typeOids.encodeTime());
+            return encode(value, this.typeOids.encodeTimetz());
         }
 
         @Override
         public EncodedParameter encode(Object value, int dataType) {
             OffsetTime ot = (OffsetTime) value;
-            int oid = resolveBindOid(dataType, this.typeOids.encodeTime());
+            int oid = resolveBindOid(dataType, this.typeOids.encodeTimetz());
             if (equalsProtocolType(oid, TIMETZ) || equalsProtocolType(dataType, TIMETZ)) {
                 return encodeText(this.allocator, oid, ot.toString());
             }
@@ -321,6 +385,9 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         ZonedDateTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends ZonedDateTime> type) {
+            if (format == FORMAT_BINARY) {
+                return decodeBinaryInstant(buffer).atZone(ZoneId.systemDefault());
+            }
             String text = ByteBufUtils.decode(buffer).trim().replace(' ', 'T');
             try {
                 return ZonedDateTime.parse(text);
@@ -359,6 +426,9 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         Duration doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Duration> type) {
+            if (format == FORMAT_BINARY) {
+                return Duration.ofNanos(buffer.readLong() * 1_000L);
+            }
             return parseDuration(ByteBufUtils.decode(buffer).trim());
         }
 
@@ -433,6 +503,12 @@ final class KingbaseMysqlTemporalCodecs {
 
         @Override
         Year doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Year> type) {
+            if (format == FORMAT_BINARY) {
+                if (buffer.readableBytes() == Integer.BYTES) {
+                    return Year.of(buffer.readInt());
+                }
+                return Year.of(decodeNumber(buffer, dataType, format).intValue());
+            }
             String text = ByteBufUtils.decode(buffer).trim();
             // YEAR may arrive as date-like "2026-01-01" (JDBC maps YEAR→Date) or bare "2026"
             if (text.length() >= 4 && Character.isDigit(text.charAt(0))) {

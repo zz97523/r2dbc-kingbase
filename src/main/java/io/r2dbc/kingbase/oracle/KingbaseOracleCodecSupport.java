@@ -30,6 +30,7 @@ import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.math.BigInteger;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -91,6 +92,8 @@ final class KingbaseOracleCodecSupport {
                     return buffer.readFloat();
                 case FLOAT8:
                     return buffer.readDouble();
+                case NUMERIC:
+                    return decodeBinaryNumeric(buffer);
                 default:
                     break;
             }
@@ -110,6 +113,30 @@ final class KingbaseOracleCodecSupport {
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException("Cannot decode number from '" + text + "'", ex);
         }
+    }
+
+    private static BigDecimal decodeBinaryNumeric(ByteBuf buffer) {
+        short digitCount = buffer.readShort();
+        if (digitCount == 0) {
+            return BigDecimal.ZERO;
+        }
+        short weight = buffer.readShort();
+        short sign = buffer.readShort();
+        short scale = buffer.readShort();
+        StringBuilder value = new StringBuilder((sign != 0 ? 1 : 0) + 2 + digitCount * 4);
+        if (sign != 0) {
+            value.append('-');
+        }
+        value.append("0.");
+        for (int i = 0; i < digitCount; i++) {
+            String digit = Short.toString(buffer.readShort());
+            for (int padding = digit.length(); padding < 4; padding++) {
+                value.append('0');
+            }
+            value.append(digit);
+        }
+        return new BigDecimal(value.toString()).movePointRight((weight + 1) * 4)
+            .setScale(scale, RoundingMode.DOWN);
     }
 
     static EncodedParameter encodeText(ByteBufAllocator allocator, int oid, String text) {

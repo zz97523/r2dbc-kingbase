@@ -94,6 +94,11 @@ public final class KingbaseOracleSqlMapper implements KingbaseSqlMapper {
         while (i < length) {
             char c = sql.charAt(i);
 
+            if ((c == 'q' || c == 'Q') && i + 2 < length && sql.charAt(i + 1) == '\'') {
+                i = appendAlternativeQuoted(sql, i, target);
+                continue;
+            }
+
             if (c == '-' && i + 1 < length && sql.charAt(i + 1) == '-') {
                 int end = sql.indexOf('\n', i);
                 if (end < 0) {
@@ -200,6 +205,11 @@ public final class KingbaseOracleSqlMapper implements KingbaseSqlMapper {
         while (i < length) {
             char c = sql.charAt(i);
 
+            if ((c == 'q' || c == 'Q') && i + 2 < length && sql.charAt(i + 1) == '\'') {
+                i = skipAlternativeQuoted(sql, i);
+                continue;
+            }
+
             if (c == '-' && i + 1 < length && sql.charAt(i + 1) == '-') {
                 int end = sql.indexOf('\n', i);
                 i = end < 0 ? length : end + 1;
@@ -278,6 +288,39 @@ public final class KingbaseOracleSqlMapper implements KingbaseSqlMapper {
             i++;
         }
         return sql.length();
+    }
+
+    private static int appendAlternativeQuoted(String sql, int start, StringBuilder out) {
+        int end = skipAlternativeQuoted(sql, start);
+        out.append(sql, start, end);
+        return end;
+    }
+
+    private static int skipAlternativeQuoted(String sql, int start) {
+        char opening = sql.charAt(start + 2);
+        char closing;
+        switch (opening) {
+            case '[':
+                closing = ']';
+                break;
+            case '{':
+                closing = '}';
+                break;
+            case '(':
+                closing = ')';
+                break;
+            case '<':
+                closing = '>';
+                break;
+            default:
+                closing = opening;
+        }
+        for (int i = start + 3; i + 1 < sql.length(); i++) {
+            if (sql.charAt(i) == closing && sql.charAt(i + 1) == '\'') {
+                return i + 2;
+            }
+        }
+        throw new IllegalArgumentException("Unclosed Oracle alternative quote in SQL: " + sql);
     }
 
     private static int skipQuoted(String sql, int start, char quote) {

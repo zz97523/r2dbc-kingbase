@@ -66,7 +66,8 @@ final class KingbaseSqlServerTypeLoader {
             + "FROM pg_catalog.pg_type t "
             + "INNER JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
             + "WHERE lower(t.typname) IN (" + joiner + ") "
-            + "AND t.typtype IN ('b', 'd') "
+            + "AND (t.typtype IN ('b', 'd') OR (lower(t.typname) = 'xml' "
+            + "AND n.nspname <> 'pg_catalog' AND t.typtype = 'c')) "
             + "AND n.nspname = ANY(current_schemas(true))";
         return connection.createStatement(sql)
             .execute()

@@ -31,6 +31,7 @@ import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
@@ -91,14 +92,17 @@ final class KingbaseMysqlCodecSupport {
                 case INT2:
                     return buffer.readShort();
                 case INT4:
-                case OID:
                     return buffer.readInt();
+                case OID:
+                    return buffer.readUnsignedInt();
                 case INT8:
                     return buffer.readLong();
                 case FLOAT4:
                     return buffer.readFloat();
                 case FLOAT8:
                     return buffer.readDouble();
+                case NUMERIC:
+                    return decodeBinaryNumeric(buffer);
                 default:
                     break;
             }
@@ -118,6 +122,30 @@ final class KingbaseMysqlCodecSupport {
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException("Cannot decode number from '" + text + "'", ex);
         }
+    }
+
+    private static BigDecimal decodeBinaryNumeric(ByteBuf buffer) {
+        short digitCount = buffer.readShort();
+        if (digitCount == 0) {
+            return BigDecimal.ZERO;
+        }
+        short weight = buffer.readShort();
+        short sign = buffer.readShort();
+        short scale = buffer.readShort();
+        StringBuilder value = new StringBuilder((sign != 0 ? 1 : 0) + 2 + digitCount * 4);
+        if (sign != 0) {
+            value.append('-');
+        }
+        value.append("0.");
+        for (int i = 0; i < digitCount; i++) {
+            String digit = Short.toString(buffer.readShort());
+            for (int padding = digit.length(); padding < 4; padding++) {
+                value.append('0');
+            }
+            value.append(digit);
+        }
+        return new BigDecimal(value.toString()).movePointRight((weight + 1) * 4)
+            .setScale(scale, RoundingMode.DOWN);
     }
 
     static EncodedParameter encodeText(ByteBufAllocator allocator, int oid, String text) {
@@ -278,6 +306,11 @@ final class KingbaseMysqlCodecSupport {
         int outLen = 0;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
+            if (c == '\\' && i + 1 < text.length() && text.charAt(i + 1) == '\\') {
+                out[outLen++] = (byte) '\\';
+                i++;
+                continue;
+            }
             if (c == '\\' && i + 3 < text.length()
                 && isOctalDigit(text.charAt(i + 1))
                 && isOctalDigit(text.charAt(i + 2))

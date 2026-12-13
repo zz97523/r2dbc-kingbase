@@ -184,14 +184,13 @@ final class KingbaseOracleTextBinaryCodecs {
 
         @Override
         byte[] doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends byte[]> type) {
-            if (this.typeOids.isBinary(dataType) || KingbaseOracleTypeOids.equalsProtocolType(dataType, BYTEA)) {
-                // Kingbase may return bytea as text (octal/hex escaped) even when format=BINARY
-                return decodeBinaryText(ByteBufUtils.decode(buffer));
-            }
             if (format == FORMAT_BINARY) {
                 byte[] bytes = new byte[buffer.readableBytes()];
                 buffer.readBytes(bytes);
                 return bytes;
+            }
+            if (this.typeOids.isBinary(dataType) || KingbaseOracleTypeOids.equalsProtocolType(dataType, BYTEA)) {
+                return decodeBinaryText(ByteBufUtils.decode(buffer));
             }
             return ByteBufUtils.decode(buffer).getBytes(java.nio.charset.StandardCharsets.UTF_8);
         }

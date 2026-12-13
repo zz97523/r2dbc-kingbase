@@ -44,6 +44,7 @@ enum KingbaseSqlServerType {
      * SQL Server {@code bit}; r2dbc-mssql encodes boolean as TINYINT 0/1 → INT2 on the PG wire.
      */
     BIT(KingbaseESObjectId.INT2),
+    VARBIT(KingbaseESObjectId.VARBIT),
     BOOLEAN(KingbaseESObjectId.INT2),
     DATE(KingbaseESObjectId.DATE),
     TIME(KingbaseESObjectId.TIME),

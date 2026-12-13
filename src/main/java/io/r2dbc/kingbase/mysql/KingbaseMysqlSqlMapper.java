@@ -38,11 +38,7 @@ public final class KingbaseMysqlSqlMapper implements KingbaseSqlMapper {
     public String map(String sql) {
         Assert.requireNonNull(sql, "sql must not be null");
 
-        if (sql.indexOf('?') < 0) {
-            return sql;
-        }
-
-        if (containsDollarParameter(sql)) {
+        if (sql.indexOf('?') >= 0 && containsDollarParameter(sql)) {
             throw new IllegalArgumentException(
                 "Cannot mix '?' and '$n' placeholders in Kingbase MySQL mode SQL: " + sql);
         }
@@ -57,6 +53,18 @@ public final class KingbaseMysqlSqlMapper implements KingbaseSqlMapper {
 
             // line comment --
             if (c == '-' && i + 1 < length && sql.charAt(i + 1) == '-') {
+                int end = sql.indexOf('\n', i);
+                if (end < 0) {
+                    out.append(sql, i, length);
+                    break;
+                }
+                out.append(sql, i, end + 1);
+                i = end + 1;
+                continue;
+            }
+
+            // MySQL line comment #
+            if (c == '#') {
                 int end = sql.indexOf('\n', i);
                 if (end < 0) {
                     out.append(sql, i, length);
@@ -138,6 +146,11 @@ public final class KingbaseMysqlSqlMapper implements KingbaseSqlMapper {
                 i = end < 0 ? length : end + 1;
                 continue;
             }
+            if (c == '#') {
+                int end = sql.indexOf('\n', i);
+                i = end < 0 ? length : end + 1;
+                continue;
+            }
             if (c == '/' && i + 1 < length && sql.charAt(i + 1) == '*') {
                 int end = sql.indexOf("*/", i + 2);
                 i = end < 0 ? length : end + 2;
@@ -206,6 +219,17 @@ public final class KingbaseMysqlSqlMapper implements KingbaseSqlMapper {
         int i = start + 1;
         while (i < sql.length()) {
             char c = sql.charAt(i);
+            if (quote == '\'' && c == '\\' && i + 1 < sql.length()) {
+                char escaped = sql.charAt(i + 1);
+                if (escaped == quote) {
+                    // The shared KingbaseES parser understands SQL-standard doubled quotes.
+                    out.append(quote).append(quote);
+                } else {
+                    out.append(c).append(escaped);
+                }
+                i += 2;
+                continue;
+            }
             out.append(c);
             if (c == quote) {
                 // escaped quote by doubling
@@ -215,12 +239,6 @@ public final class KingbaseMysqlSqlMapper implements KingbaseSqlMapper {
                     continue;
                 }
                 return i + 1;
-            }
-            // MySQL backslash escape inside strings
-            if (quote == '\'' && c == '\\' && i + 1 < sql.length()) {
-                out.append(sql.charAt(i + 1));
-                i += 2;
-                continue;
             }
             i++;
         }

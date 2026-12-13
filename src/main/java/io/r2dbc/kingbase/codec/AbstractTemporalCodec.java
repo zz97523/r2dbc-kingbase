@@ -24,10 +24,12 @@ import io.r2dbc.kingbase.util.ByteBufUtils;
 import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.Temporal;
 import java.util.EnumSet;
 import java.util.Set;
@@ -128,8 +130,14 @@ abstract class AbstractTemporalCodec<T extends Temporal> extends BuiltinCodecSup
                 if (FORMAT_BINARY == format) {
                     return EpochTime.fromLong(buffer.readLong()).toInstant().atOffset(OffsetDateTime.now().getOffset());
                 }
-
-                return KingbaseESDateTimeFormatter.parseOffsetDateTime(ByteBufUtils.decode(buffer));
+                String timestampWithTimeZone = ByteBufUtils.decode(buffer);
+                try {
+                    return KingbaseESDateTimeFormatter.parseOffsetDateTime(timestampWithTimeZone);
+                } catch (DateTimeParseException noOffset) {
+                    // MySQL compatibility mode can return a TIMESTAMPTZ-typed value without an
+                    // offset. Preserve its local date-time fields and use UTC as the explicit zone.
+                    return LocalDateTime.parse(timestampWithTimeZone.replace(' ', 'T')).atOffset(ZoneOffset.UTC);
+                }
             case TIMETZ:
             case TIMETZ_ARRAY:
                 if (FORMAT_BINARY == format) {

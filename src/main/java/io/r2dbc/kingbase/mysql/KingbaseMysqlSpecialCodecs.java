@@ -33,6 +33,8 @@ import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -49,11 +51,12 @@ final class KingbaseMysqlSpecialCodecs {
     }
 
     static List<Codec<?>> create(ByteBufAllocator allocator, KingbaseMysqlTypeOids typeOids) {
-        List<Codec<?>> codecs = new ArrayList<>(4);
+        List<Codec<?>> codecs = new ArrayList<>(5);
         codecs.add(new JsonCodec(allocator, typeOids));
         codecs.add(new JsonStringCodec(typeOids));
         codecs.add(new XmlCodec(allocator, typeOids));
         codecs.add(new PointCodec(allocator, typeOids));
+        codecs.add(new CidrCodec(typeOids));
         return codecs;
     }
 
@@ -313,6 +316,72 @@ final class KingbaseMysqlSpecialCodecs {
         @Override
         public EncodedParameter encodeNull() {
             return nullParameter(this.typeOids.encodePoint());
+        }
+    }
+
+    static final class CidrCodec implements Codec<InetAddress> {
+
+        private final KingbaseMysqlTypeOids typeOids;
+
+        CidrCodec(KingbaseMysqlTypeOids typeOids) {
+            this.typeOids = Assert.requireNonNull(typeOids, "typeOids must not be null");
+        }
+
+        @Override
+        public boolean canDecode(int dataType, Format format, Class<?> type) {
+            return this.typeOids.isCidr(dataType)
+                && (type == InetAddress.class || type == Object.class);
+        }
+
+        @Override
+        public @Nullable InetAddress decode(@Nullable ByteBuf buffer, int dataType, Format format,
+                                            Class<? extends InetAddress> type) {
+            if (buffer == null) {
+                return null;
+            }
+            if (format == Format.FORMAT_BINARY) {
+                buffer.skipBytes(3);
+                int length = buffer.readUnsignedByte();
+                byte[] address = new byte[length];
+                buffer.readBytes(address);
+                try {
+                    return InetAddress.getByAddress(address);
+                } catch (UnknownHostException e) {
+                    throw new IllegalArgumentException("Cannot decode binary CIDR value", e);
+                }
+            }
+            String value = ByteBufUtils.decode(buffer);
+            int slash = value.indexOf('/');
+            try {
+                return InetAddress.getByName(slash < 0 ? value : value.substring(0, slash));
+            } catch (UnknownHostException e) {
+                throw new IllegalArgumentException("Cannot decode CIDR value '" + value + "'", e);
+            }
+        }
+
+        @Override
+        public boolean canEncode(Object value) {
+            return false;
+        }
+
+        @Override
+        public boolean canEncodeNull(Class<?> type) {
+            return false;
+        }
+
+        @Override
+        public EncodedParameter encode(Object value) {
+            throw new UnsupportedOperationException("Decode-only codec");
+        }
+
+        @Override
+        public EncodedParameter encode(Object value, int dataType) {
+            throw new UnsupportedOperationException("Decode-only codec");
+        }
+
+        @Override
+        public EncodedParameter encodeNull() {
+            throw new UnsupportedOperationException("Decode-only codec");
         }
     }
 

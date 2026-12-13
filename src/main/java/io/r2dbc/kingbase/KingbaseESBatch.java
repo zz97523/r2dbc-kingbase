@@ -40,7 +40,7 @@ final class KingbaseESBatch implements io.r2dbc.kingbase.api.KingbaseESBatch {
     public KingbaseESBatch add(String sql) {
         Assert.requireNonNull(sql, "sql must not be null");
 
-        if (!(KingbaseESSqlParser.parse(sql).getParameterCount() == 0)) {
+        if (!(KingbaseESSqlParser.parse(sql, this.context.getKingbaseMode()).getParameterCount() == 0)) {
             throw new IllegalArgumentException(String.format("Statement '%s' is not supported.  This is often due to the presence of parameters.", sql));
         }
 

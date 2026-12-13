@@ -30,10 +30,15 @@ import io.r2dbc.kingbase.codec.KingbaseESObjectId;
 import io.r2dbc.kingbase.message.Format;
 import io.r2dbc.kingbase.util.Assert;
 import io.r2dbc.kingbase.util.ByteBufUtils;
+import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
+import java.time.DayOfWeek;
+import java.time.Month;
 import java.util.Arrays;
 import java.util.BitSet;
 
@@ -261,17 +266,23 @@ final class KingbaseSqlServerTextBinaryCodecs {
 
         @Override
         public boolean canDecode(int dataType, Format format, Class<?> type) {
-            return type.isEnum() && this.typeOids.canDecodeTextExtension(dataType, format, this.typeOids.isText(dataType));
+            return isStringEnum(type)
+                && this.typeOids.canDecodeTextExtension(dataType, format, this.typeOids.isText(dataType));
         }
 
         @Override
         public boolean canEncode(Object value) {
-            return value instanceof Enum;
+            return value instanceof Enum && isStringEnum(value.getClass());
         }
 
         @Override
         public boolean canEncodeNull(Class<?> type) {
-            return type.isEnum();
+            return isStringEnum(type);
+        }
+
+        private static boolean isStringEnum(Class<?> type) {
+            // These JDK enums use the dedicated numeric codecs introduced in the 1.0 line.
+            return type.isEnum() && type != DayOfWeek.class && type != Month.class;
         }
 
         @Override
@@ -303,7 +314,7 @@ final class KingbaseSqlServerTextBinaryCodecs {
     static final class BitSetCodec extends AbstractSqlServerCodec<BitSet> {
 
         BitSetCodec(ByteBufAllocator allocator, KingbaseSqlServerTypeOids typeOids) {
-            super(allocator, BitSet.class, KingbaseSqlServerType.BIT, typeOids);
+            super(allocator, BitSet.class, KingbaseSqlServerType.VARBIT, typeOids);
         }
 
         @Override
@@ -317,16 +328,25 @@ final class KingbaseSqlServerTextBinaryCodecs {
             if (KingbaseESObjectId.isValid(dataType)) {
                 KingbaseESObjectId oid = KingbaseESObjectId.valueOf(dataType);
                 if (oid == INT2 || oid == INT4 || oid == INT8) {
-                    long bits = KingbaseSqlServerCodecSupport.decodeNumber(buffer, dataType, format).longValue();
+                    long bits = KingbaseSqlServerCodecSupport.decodeNumber(buffer, dataType, format, this.typeOids).longValue();
                     return BitSet.valueOf(new long[]{bits});
                 }
-                if (format == FORMAT_BINARY && (oid == BYTEA || oid == BIT || oid == VARBIT)) {
+                if (format == FORMAT_BINARY && (oid == BIT || oid == VARBIT)) {
+                    return decodeBinaryBits(buffer);
+                }
+                if (format == FORMAT_BINARY && oid == BYTEA) {
                     byte[] bytes = ByteBufUtil.getBytes(buffer);
                     reverse(bytes);
                     return BitSet.valueOf(bytes);
                 }
-            } else if (this.typeOids.isNumeric(dataType)) {
-                long bits = KingbaseSqlServerCodecSupport.decodeNumber(buffer, dataType, format).longValue();
+            } else if (format == FORMAT_BINARY) {
+                KingbaseESObjectId protocolType = this.typeOids.binaryProtocolType(dataType);
+                if (protocolType == BIT || protocolType == VARBIT) {
+                    return decodeBinaryBits(buffer);
+                }
+            }
+            if (this.typeOids.isNumeric(dataType)) {
+                long bits = KingbaseSqlServerCodecSupport.decodeNumber(buffer, dataType, format, this.typeOids).longValue();
                 return BitSet.valueOf(new long[]{bits});
             }
             String text = ByteBufUtils.decode(buffer).trim();
@@ -350,15 +370,19 @@ final class KingbaseSqlServerTextBinaryCodecs {
 
         @Override
         public EncodedParameter encode(Object value) {
-            return encode(value, this.typeOids.encodeBitAsInt());
+            return encode(value, this.typeOids.encodeVarbit());
         }
 
         @Override
         public EncodedParameter encode(Object value, int dataType) {
             BitSet set = (BitSet) value;
-            long bits = set.isEmpty() ? 0L : set.toLongArray()[0];
-            int oid = resolveBindOid(dataType, this.typeOids.encodeBitAsInt());
-            return encodeText(this.allocator, oid, Long.toString(bits));
+            int oid = resolveBindOid(dataType, this.typeOids.encodeVarbit());
+            int length = Math.max(1, set.length());
+            StringBuilder bits = new StringBuilder(length);
+            for (int i = length - 1; i >= 0; i--) {
+                bits.append(set.get(i) ? '1' : '0');
+            }
+            return encodeText(this.allocator, oid, bits.toString());
         }
 
         private static void reverse(byte[] bytes) {
@@ -367,6 +391,19 @@ final class KingbaseSqlServerTextBinaryCodecs {
                 bytes[i] = bytes[j];
                 bytes[j] = t;
             }
+        }
+
+        private static BitSet decodeBinaryBits(ByteBuf buffer) {
+            int bitLength = buffer.readInt();
+            BitSet result = new BitSet(bitLength);
+            for (int bit = 0; bit < bitLength; bit++) {
+                int byteIndex = bit / 8;
+                int mask = 0x80 >>> (bit % 8);
+                if ((buffer.getUnsignedByte(buffer.readerIndex() + byteIndex) & mask) != 0) {
+                    result.set(bitLength - 1 - bit);
+                }
+            }
+            return result;
         }
     }
 
@@ -382,7 +419,10 @@ final class KingbaseSqlServerTextBinaryCodecs {
 
         @Override
         public boolean canDecode(int dataType, Format format, Class<?> type) {
-            return (type == byte[].class || (type == Object.class && this.typeOids.isRowVersion(dataType)))
+            // Object.class is the default row.get(index) path.  SQL Server-compatible
+            // binary columns must use the byte[] codec on that path as well; otherwise
+            // the generic text codec returns the server's 0x... representation.
+            return (type == byte[].class || (type == Object.class && this.typeOids.isBinary(dataType)))
                 && this.typeOids.canDecodeTextExtension(dataType, format,
                 this.typeOids.isBinary(dataType) || this.typeOids.isText(dataType));
         }
@@ -477,7 +517,8 @@ final class KingbaseSqlServerTextBinaryCodecs {
 
         @Override
         java.util.UUID doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends java.util.UUID> type) {
-            if (format == FORMAT_BINARY && KingbaseSqlServerTypeOids.equalsProtocolType(dataType, UUID)) {
+            if (format == FORMAT_BINARY && (KingbaseSqlServerTypeOids.equalsProtocolType(dataType, UUID)
+                || this.typeOids.binaryProtocolType(dataType) == UUID)) {
                 return new java.util.UUID(buffer.readLong(), buffer.readLong());
             }
             return java.util.UUID.fromString(ByteBufUtils.decode(buffer).trim());
@@ -497,6 +538,75 @@ final class KingbaseSqlServerTextBinaryCodecs {
         @Override
         public EncodedParameter encodeNull() {
             return nullParameter(this.typeOids.encodeUuid());
+        }
+    }
+
+    /** CIDR has a distinct OID while the stock InetAddress codec recognizes INET only. */
+    static final class CidrCodec implements Codec<InetAddress> {
+
+        private final KingbaseSqlServerTypeOids typeOids;
+
+        CidrCodec(KingbaseSqlServerTypeOids typeOids) {
+            this.typeOids = Assert.requireNonNull(typeOids, "typeOids must not be null");
+        }
+
+        @Override
+        public boolean canDecode(int dataType, Format format, Class<?> type) {
+            return this.typeOids.isCidr(dataType)
+                && (type == InetAddress.class || type == Object.class);
+        }
+
+        @Override
+        public @Nullable InetAddress decode(@Nullable ByteBuf buffer, int dataType, Format format,
+                                            Class<? extends InetAddress> type) {
+            if (buffer == null) {
+                return null;
+            }
+            if (format == FORMAT_BINARY) {
+                buffer.readUnsignedByte();
+                buffer.readUnsignedByte();
+                buffer.readUnsignedByte();
+                int length = buffer.readUnsignedByte();
+                byte[] address = new byte[length];
+                buffer.readBytes(address);
+                try {
+                    return InetAddress.getByAddress(address);
+                } catch (UnknownHostException e) {
+                    throw new IllegalArgumentException("Cannot decode binary CIDR value", e);
+                }
+            }
+            String value = ByteBufUtils.decode(buffer);
+            int slash = value.indexOf('/');
+            try {
+                return InetAddress.getByName(slash < 0 ? value : value.substring(0, slash));
+            } catch (UnknownHostException e) {
+                throw new IllegalArgumentException("Cannot decode CIDR value '" + value + "'", e);
+            }
+        }
+
+        @Override
+        public boolean canEncode(Object value) {
+            return false;
+        }
+
+        @Override
+        public boolean canEncodeNull(Class<?> type) {
+            return false;
+        }
+
+        @Override
+        public EncodedParameter encode(Object value) {
+            throw new UnsupportedOperationException("Decode-only codec");
+        }
+
+        @Override
+        public EncodedParameter encode(Object value, int dataType) {
+            throw new UnsupportedOperationException("Decode-only codec");
+        }
+
+        @Override
+        public EncodedParameter encodeNull() {
+            throw new UnsupportedOperationException("Decode-only codec");
         }
     }
 

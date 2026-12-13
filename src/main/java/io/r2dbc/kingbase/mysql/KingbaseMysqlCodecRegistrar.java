@@ -41,7 +41,10 @@ public final class KingbaseMysqlCodecRegistrar implements CodecRegistrar {
         return KingbaseMysqlTypeOids.load(connection)
             .doOnNext(typeOids -> {
                 if (registry instanceof DefaultCodecs) {
-                    ((DefaultCodecs) registry).setR2dbcTypeMapper(typeOids::r2dbcType);
+                    DefaultCodecs defaultCodecs = (DefaultCodecs) registry;
+                    defaultCodecs.setR2dbcTypeMapper(typeOids::r2dbcType);
+                    defaultCodecs.addFirst(KingbaseMysqlCodecs.create(allocator, typeOids));
+                    return;
                 }
                 List<Codec<?>> codecs = KingbaseMysqlCodecs.create(allocator, typeOids);
                 for (int i = codecs.size() - 1; i >= 0; i--) {

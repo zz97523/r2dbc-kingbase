@@ -78,14 +78,14 @@ final class KingbaseSqlServerTypeOids {
     private static final List<String> LOOKUP_TYPENAMES = Collections.unmodifiableList(Arrays.asList(
         "tinyint", "smallint", "int", "integer", "bigint",
         "real", "float", "double", "decimal", "numeric", "money", "smallmoney",
-        "bit", "bool", "boolean",
+        "bit", "bool", "boolean", "varbit",
         "date", "time", "datetime", "datetime2", "smalldatetime", "datetimeoffset",
         // omit bare "char" — PG internal char / T-SQL char(1) must not become encodeText default
         "nchar", "varchar", "nvarchar", "text", "ntext", "bpchar", "bpcharbyte", "varcharbyte",
         "binary", "varbinary", "image", "bytea",
         "uniqueidentifier", "uuid",
         "timestamp", "rowversion",
-        "clob", "nclob", "xml"
+        "clob", "nclob", "xml", "cidr"
     ));
 
     private final Set<Integer> dateOids = new HashSet<>();
@@ -98,6 +98,8 @@ final class KingbaseSqlServerTypeOids {
 
     private final Map<Integer, Class<?>> numericJavaTypes = new HashMap<>();
 
+    private final Map<Integer, KingbaseESObjectId> binaryProtocolTypes = new HashMap<>();
+
     private final Set<Integer> textOids = new HashSet<>();
 
     private final Set<Integer> characterOids = new HashSet<>();
@@ -107,6 +109,8 @@ final class KingbaseSqlServerTypeOids {
     private final Set<Integer> rowVersionOids = new HashSet<>();
 
     private final Set<Integer> bitOids = new HashSet<>();
+
+    private final Set<Integer> cidrOids = new HashSet<>();
 
     private final Set<Integer> booleanOids = new HashSet<>();
 
@@ -138,6 +142,8 @@ final class KingbaseSqlServerTypeOids {
     private int encodeBoolean = INT2.getObjectId();
 
     private int encodeBitAsInt = INT2.getObjectId();
+
+    private int encodeVarbit = VARBIT.getObjectId();
 
     private int encodeText = VARCHAR.getObjectId();
 
@@ -257,6 +263,9 @@ final class KingbaseSqlServerTypeOids {
         this.numericOids.addAll(this.textOids);
         this.booleanOids.addAll(this.textOids);
         this.uuidOids.addAll(this.textOids);
+        for (KingbaseESObjectId oid : KingbaseESObjectId.values()) {
+            this.binaryProtocolTypes.put(oid.getObjectId(), oid);
+        }
     }
 
     void accept(String typname, int oid, String namespace) {
@@ -278,6 +287,7 @@ final class KingbaseSqlServerTypeOids {
         }
         switch (name) {
             case "date":
+                registerBinaryProtocolType(oid, DATE);
                 this.dateOids.add(oid);
                 this.timestampOids.add(oid);
                 if (!systemCatalog) {
@@ -287,11 +297,13 @@ final class KingbaseSqlServerTypeOids {
                 }
                 break;
             case "time":
+                registerBinaryProtocolType(oid, TIME);
                 this.timeOids.add(oid);
                 setEncodeTime(oid);
                 break;
             case "datetime":
             case "smalldatetime":
+                registerBinaryProtocolType(oid, TIMESTAMP);
                 this.timestampOids.add(oid);
                 this.dateOids.add(oid);
                 if (!systemCatalog) {
@@ -299,6 +311,7 @@ final class KingbaseSqlServerTypeOids {
                 }
                 break;
             case "datetime2":
+                registerBinaryProtocolType(oid, TIMESTAMP);
                 this.timestampOids.add(oid);
                 this.dateOids.add(oid);
                 if (!systemCatalog) {
@@ -315,6 +328,7 @@ final class KingbaseSqlServerTypeOids {
                 }
                 break;
             case "datetimeoffset":
+                registerBinaryProtocolType(oid, TIMESTAMPTZ);
                 this.timestampOids.add(oid);
                 if (!systemCatalog) {
                     this.encodeTimestamptz = oid;
@@ -323,6 +337,7 @@ final class KingbaseSqlServerTypeOids {
                 }
                 break;
             case "bit":
+                registerBinaryProtocolType(oid, BIT);
                 this.bitOids.add(oid);
                 this.booleanOids.add(oid);
                 if (!systemCatalog) {
@@ -333,26 +348,39 @@ final class KingbaseSqlServerTypeOids {
                     setEncodeBooleanForBit(oid);
                 }
                 break;
+            case "varbit":
+                registerBinaryProtocolType(oid, VARBIT);
+                this.bitOids.add(oid);
+                if (!systemCatalog || !KingbaseESObjectId.isValid(oid)) {
+                    this.encodeVarbit = oid;
+                }
+                break;
             case "tinyint":
             case "smallint":
+                registerBinaryProtocolType(oid, INT2);
                 addNumericType(oid, Short.class);
                 break;
             case "int":
             case "integer":
+                registerBinaryProtocolType(oid, INT4);
                 addNumericType(oid, Integer.class);
                 break;
             case "bigint":
+                registerBinaryProtocolType(oid, INT8);
                 addNumericType(oid, Long.class);
                 break;
             case "real":
+                registerBinaryProtocolType(oid, FLOAT4);
                 addNumericType(oid, Float.class);
                 break;
             case "float":
             case "double":
+                registerBinaryProtocolType(oid, FLOAT8);
                 addNumericType(oid, Double.class);
                 break;
             case "decimal":
             case "numeric":
+                registerBinaryProtocolType(oid, NUMERIC);
                 addNumericType(oid, BigDecimal.class);
                 break;
             case "smallmoney":
@@ -438,11 +466,10 @@ final class KingbaseSqlServerTypeOids {
             case "rowversion":
                 this.binaryOids.add(oid);
                 this.rowVersionOids.add(oid);
-                this.bitOids.add(oid);
-                setEncodeBinary(oid, BYTEA);
                 break;
             case "uniqueidentifier":
             case "uuid":
+                registerBinaryProtocolType(oid, UUID);
                 this.uuidOids.add(oid);
                 this.textOids.add(oid);
                 setEncodeUuid(oid);
@@ -450,7 +477,14 @@ final class KingbaseSqlServerTypeOids {
             case "xml":
                 this.xmlOids.add(oid);
                 this.textOids.add(oid);
-                setEncodeXml(oid);
+                if (!systemCatalog) {
+                    this.encodeXml = oid;
+                } else if (this.encodeXml == XML.getObjectId()) {
+                    setEncodeXml(oid);
+                }
+                break;
+            case "cidr":
+                this.cidrOids.add(oid);
                 break;
             case "bool":
             case "boolean":
@@ -473,6 +507,14 @@ final class KingbaseSqlServerTypeOids {
         this.bitOids.add(oid);
         this.booleanOids.add(oid);
         this.numericJavaTypes.put(oid, javaType);
+    }
+
+    private void registerBinaryProtocolType(int oid, KingbaseESObjectId protocolType) {
+        this.binaryProtocolTypes.put(oid, protocolType);
+    }
+
+    KingbaseESObjectId binaryProtocolType(int oid) {
+        return this.binaryProtocolTypes.get(oid);
     }
 
     int oid(String typname) {
@@ -630,6 +672,10 @@ final class KingbaseSqlServerTypeOids {
         return this.bitOids.contains(oid);
     }
 
+    boolean isCidr(int oid) {
+        return this.cidrOids.contains(oid);
+    }
+
     boolean isBoolean(int oid) {
         return this.booleanOids.contains(oid);
     }
@@ -718,6 +764,10 @@ final class KingbaseSqlServerTypeOids {
 
     int encodeBitAsInt() {
         return this.encodeBitAsInt;
+    }
+
+    int encodeVarbit() {
+        return this.encodeVarbit;
     }
 
     int encodeText() {
@@ -859,6 +909,8 @@ final class KingbaseSqlServerTypeOids {
                 return firstOid(NUMERIC.getObjectId(), "numeric", "decimal");
             case BIT:
                 return this.encodeBitAsInt;
+            case VARBIT:
+                return this.encodeVarbit;
             case BOOLEAN:
                 return this.encodeBoolean;
             case DATE:

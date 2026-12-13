@@ -39,7 +39,10 @@ public final class KingbaseOracleCodecRegistrar implements CodecRegistrar {
         return KingbaseOracleTypeOids.load(connection)
             .doOnNext(typeOids -> {
                 if (registry instanceof DefaultCodecs) {
-                    ((DefaultCodecs) registry).setR2dbcTypeMapper(typeOids::r2dbcType);
+                    DefaultCodecs defaultCodecs = (DefaultCodecs) registry;
+                    defaultCodecs.setR2dbcTypeMapper(typeOids::r2dbcType);
+                    defaultCodecs.addFirst(KingbaseOracleCodecs.create(allocator, typeOids));
+                    return;
                 }
                 List<Codec<?>> codecs = KingbaseOracleCodecs.create(allocator, typeOids);
                 for (int i = codecs.size() - 1; i >= 0; i--) {
