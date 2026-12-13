@@ -14,4 +14,22 @@ final class KingbaseMysqlSqlMapperUnitTests {
         assertThat(mapped)
             .isEqualTo("SELECT $1 AS value, 'it''s ?' AS literal_value /* ? */");
     }
+
+    @Test
+    void shouldIgnorePlaceholderInHashComment() {
+        assertThat(KingbaseMysqlSqlMapper.INSTANCE.map("SELECT ? AS value # ignored ?\n"))
+            .isEqualTo("SELECT $1 AS value # ignored ?\n");
+    }
+
+    @Test
+    void shouldNormalizeEscapedQuoteWithoutBindMarker() {
+        assertThat(KingbaseMysqlSqlMapper.INSTANCE.map("SELECT 'a\\'b?'"))
+            .isEqualTo("SELECT 'a''b?'");
+    }
+
+    @Test
+    void shouldIgnorePlaceholderInBacktickIdentifier() {
+        assertThat(KingbaseMysqlSqlMapper.INSTANCE.map("SELECT `column?`, ?"))
+            .isEqualTo("SELECT `column?`, $1");
+    }
 }

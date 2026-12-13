@@ -334,7 +334,7 @@ final class KingbaseMysqlSpecialCodecs {
 
         @Override
         public boolean canDecode(int dataType, Format format, Class<?> type) {
-            return format == Format.FORMAT_TEXT && this.typeOids.isCidr(dataType)
+            return this.typeOids.isCidr(dataType)
                 && (type == InetAddress.class || type == Object.class);
         }
 
@@ -343,6 +343,17 @@ final class KingbaseMysqlSpecialCodecs {
                                             Class<? extends InetAddress> type) {
             if (buffer == null) {
                 return null;
+            }
+            if (format == Format.FORMAT_BINARY) {
+                buffer.skipBytes(3);
+                int length = buffer.readUnsignedByte();
+                byte[] address = new byte[length];
+                buffer.readBytes(address);
+                try {
+                    return InetAddress.getByAddress(address);
+                } catch (UnknownHostException e) {
+                    throw new IllegalArgumentException("Cannot decode binary CIDR value", e);
+                }
             }
             String value = ByteBufUtils.decode(buffer);
             int slash = value.indexOf('/');

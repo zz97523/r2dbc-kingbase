@@ -30,6 +30,7 @@ import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.Temporal;
 import java.util.EnumSet;
 import java.util.Set;
@@ -138,8 +139,14 @@ abstract class AbstractTemporalCodec<T extends Temporal> extends BuiltinCodecSup
                 if (FORMAT_BINARY == format) {
                     return EpochTime.fromLong(buffer.readLong()).toInstant().atOffset(OffsetDateTime.now().getOffset());
                 }
-
-                return KingbaseESDateTimeFormatter.parse(ByteBufUtils.decode(buffer), ZonedDateTime::from);
+                String timestampWithTimeZone = ByteBufUtils.decode(buffer);
+                try {
+                    return KingbaseESDateTimeFormatter.parse(timestampWithTimeZone, ZonedDateTime::from);
+                } catch (DateTimeParseException noOffset) {
+                    // MySQL compatibility mode can return a TIMESTAMPTZ-typed value without an
+                    // offset. Preserve its local date-time fields and use UTC as the explicit zone.
+                    return LocalDateTime.parse(timestampWithTimeZone.replace(' ', 'T')).atZone(ZoneOffset.UTC);
+                }
             case TIMETZ:
             case TIMETZ_ARRAY:
                 if (FORMAT_BINARY == format) {

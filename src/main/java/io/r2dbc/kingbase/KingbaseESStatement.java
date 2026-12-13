@@ -80,7 +80,7 @@ final class KingbaseESStatement implements io.r2dbc.kingbase.api.KingbaseESState
         Map<String, Integer> namedIndexes = resources.getSqlMapper().namedParameterIndexes(originalSql);
         this.namedParameterIndexes = namedIndexes.isEmpty() ? Collections.emptyMap() : namedIndexes;
         String mappedSql = resources.getSqlMapper().map(originalSql);
-        this.parsedSql = KingbaseESSqlParser.parse(mappedSql);
+        this.parsedSql = KingbaseESSqlParser.parse(mappedSql, resources.getKingbaseMode());
         this.connectionContext = resources.getClient().getContext();
         this.bindings = new ArrayDeque<>(this.parsedSql.getParameterCount());
 

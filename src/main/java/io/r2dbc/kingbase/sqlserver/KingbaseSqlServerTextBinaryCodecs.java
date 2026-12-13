@@ -418,16 +418,25 @@ final class KingbaseSqlServerTextBinaryCodecs {
             if (KingbaseESObjectId.isValid(dataType)) {
                 KingbaseESObjectId oid = KingbaseESObjectId.valueOf(dataType);
                 if (oid == INT2 || oid == INT4 || oid == INT8) {
-                    long bits = KingbaseSqlServerCodecSupport.decodeNumber(buffer, dataType, format).longValue();
+                    long bits = KingbaseSqlServerCodecSupport.decodeNumber(buffer, dataType, format, this.typeOids).longValue();
                     return BitSet.valueOf(new long[]{bits});
                 }
-                if (format == FORMAT_BINARY && (oid == BYTEA || oid == BIT || oid == VARBIT)) {
+                if (format == FORMAT_BINARY && (oid == BIT || oid == VARBIT)) {
+                    return decodeBinaryBits(buffer);
+                }
+                if (format == FORMAT_BINARY && oid == BYTEA) {
                     byte[] bytes = ByteBufUtil.getBytes(buffer);
                     reverse(bytes);
                     return BitSet.valueOf(bytes);
                 }
-            } else if (this.typeOids.isNumeric(dataType)) {
-                long bits = KingbaseSqlServerCodecSupport.decodeNumber(buffer, dataType, format).longValue();
+            } else if (format == FORMAT_BINARY) {
+                KingbaseESObjectId protocolType = this.typeOids.binaryProtocolType(dataType);
+                if (protocolType == BIT || protocolType == VARBIT) {
+                    return decodeBinaryBits(buffer);
+                }
+            }
+            if (this.typeOids.isNumeric(dataType)) {
+                long bits = KingbaseSqlServerCodecSupport.decodeNumber(buffer, dataType, format, this.typeOids).longValue();
                 return BitSet.valueOf(new long[]{bits});
             }
             String text = ByteBufUtils.decode(buffer).trim();
@@ -473,6 +482,19 @@ final class KingbaseSqlServerTextBinaryCodecs {
                 bytes[j] = t;
             }
         }
+
+        private static BitSet decodeBinaryBits(ByteBuf buffer) {
+            int bitLength = buffer.readInt();
+            BitSet result = new BitSet(bitLength);
+            for (int bit = 0; bit < bitLength; bit++) {
+                int byteIndex = bit / 8;
+                int mask = 0x80 >>> (bit % 8);
+                if ((buffer.getUnsignedByte(buffer.readerIndex() + byteIndex) & mask) != 0) {
+                    result.set(bitLength - 1 - bit);
+                }
+            }
+            return result;
+        }
     }
 
     static final class ByteArrayCodec extends AbstractSqlServerCodec<byte[]> {
@@ -487,7 +509,10 @@ final class KingbaseSqlServerTextBinaryCodecs {
 
         @Override
         public boolean canDecode(int dataType, Format format, Class<?> type) {
-            return (type == byte[].class || (type == Object.class && this.typeOids.isRowVersion(dataType)))
+            // Object.class is the default row.get(index) path.  SQL Server-compatible
+            // binary columns must use the byte[] codec on that path as well; otherwise
+            // the generic text codec returns the server's 0x... representation.
+            return (type == byte[].class || (type == Object.class && this.typeOids.isBinary(dataType)))
                 && this.typeOids.canDecodeTextExtension(dataType, format,
                 this.typeOids.isBinary(dataType) || this.typeOids.isText(dataType));
         }
@@ -582,7 +607,8 @@ final class KingbaseSqlServerTextBinaryCodecs {
 
         @Override
         java.util.UUID doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends java.util.UUID> type) {
-            if (format == FORMAT_BINARY && KingbaseSqlServerTypeOids.equalsProtocolType(dataType, UUID)) {
+            if (format == FORMAT_BINARY && (KingbaseSqlServerTypeOids.equalsProtocolType(dataType, UUID)
+                || this.typeOids.binaryProtocolType(dataType) == UUID)) {
                 return new java.util.UUID(buffer.readLong(), buffer.readLong());
             }
             return java.util.UUID.fromString(ByteBufUtils.decode(buffer).trim());
@@ -616,7 +642,7 @@ final class KingbaseSqlServerTextBinaryCodecs {
 
         @Override
         public boolean canDecode(int dataType, Format format, Class<?> type) {
-            return format == FORMAT_TEXT && this.typeOids.isCidr(dataType)
+            return this.typeOids.isCidr(dataType)
                 && (type == InetAddress.class || type == Object.class);
         }
 
@@ -625,6 +651,19 @@ final class KingbaseSqlServerTextBinaryCodecs {
                                             Class<? extends InetAddress> type) {
             if (buffer == null) {
                 return null;
+            }
+            if (format == FORMAT_BINARY) {
+                buffer.readUnsignedByte(); // address family
+                buffer.readUnsignedByte(); // prefix length
+                buffer.readUnsignedByte(); // cidr flag
+                int length = buffer.readUnsignedByte();
+                byte[] address = new byte[length];
+                buffer.readBytes(address);
+                try {
+                    return InetAddress.getByAddress(address);
+                } catch (UnknownHostException e) {
+                    throw new IllegalArgumentException("Cannot decode binary CIDR value", e);
+                }
             }
             String value = ByteBufUtils.decode(buffer);
             int slash = value.indexOf('/');

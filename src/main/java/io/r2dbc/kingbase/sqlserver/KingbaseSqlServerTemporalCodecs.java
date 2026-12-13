@@ -39,6 +39,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIMETZ;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.AbstractSqlServerCodec;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.encodeText;
 import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerCodecSupport.formatOffsetDateTimeText;
@@ -56,11 +57,35 @@ import static io.r2dbc.kingbase.sqlserver.KingbaseSqlServerTypeOids.equalsProtoc
  */
 final class KingbaseSqlServerTemporalCodecs {
 
+    private static final LocalDate PG_EPOCH_DATE = LocalDate.of(2000, 1, 1);
+
+    private static final LocalDateTime PG_EPOCH = PG_EPOCH_DATE.atStartOfDay();
+
     private static final Pattern DURATION_TEXT = Pattern.compile(
         "^([+-])?(?:(\\d+)\\s+days?\\s+)?(\\d+):([0-5]\\d):([0-5]\\d)(?:\\.(\\d{1,9}))?$",
         Pattern.CASE_INSENSITIVE);
 
     private KingbaseSqlServerTemporalCodecs() {
+    }
+
+    private static LocalDate decodeBinaryDate(ByteBuf buffer) {
+        return PG_EPOCH_DATE.plusDays(buffer.readInt());
+    }
+
+    private static LocalTime decodeBinaryTime(ByteBuf buffer) {
+        return LocalTime.MIDNIGHT.plusNanos(buffer.readLong() * 1_000L);
+    }
+
+    private static LocalTime decodeSqlServerBinaryTime(ByteBuf buffer) {
+        return LocalTime.MIDNIGHT.plusNanos(buffer.readLong() * 100L);
+    }
+
+    private static LocalDateTime decodeBinaryTimestamp(ByteBuf buffer) {
+        return PG_EPOCH.plusNanos(buffer.readLong() * 1_000L);
+    }
+
+    private static LocalDateTime decodeSqlServerBinaryDateTime2(ByteBuf buffer) {
+        return PG_EPOCH.plusNanos(buffer.readLong() * 100L);
     }
 
     static List<Codec<?>> create(ByteBufAllocator allocator, KingbaseSqlServerTypeOids typeOids) {
@@ -91,6 +116,12 @@ final class KingbaseSqlServerTemporalCodecs {
 
         @Override
         LocalDate doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends LocalDate> type) {
+            if (format == FORMAT_BINARY) {
+                if (this.typeOids.binaryProtocolType(dataType) == io.r2dbc.kingbase.codec.KingbaseESObjectId.DATE) {
+                    return decodeBinaryDate(buffer);
+                }
+                return decodeBinaryTimestamp(buffer).toLocalDate();
+            }
             String text = ByteBufUtils.decode(buffer).trim();
             if (text.contains(" ")) {
                 return LocalDateTime.parse(text.replace(' ', 'T')).toLocalDate();
@@ -125,6 +156,15 @@ final class KingbaseSqlServerTemporalCodecs {
 
         @Override
         LocalTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends LocalTime> type) {
+            if (format == FORMAT_BINARY) {
+                if (dataType == this.typeOids.oid("time")) {
+                    return decodeSqlServerBinaryTime(buffer);
+                }
+                if (this.typeOids.binaryProtocolType(dataType) == io.r2dbc.kingbase.codec.KingbaseESObjectId.TIME) {
+                    return decodeBinaryTime(buffer);
+                }
+                return decodeBinaryTimestamp(buffer).toLocalTime();
+            }
             String text = ByteBufUtils.decode(buffer).trim();
             if (text.contains(" ")) {
                 return LocalDateTime.parse(text.replace(' ', 'T')).toLocalTime();
@@ -159,6 +199,15 @@ final class KingbaseSqlServerTemporalCodecs {
 
         @Override
         LocalDateTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends LocalDateTime> type) {
+            if (format == FORMAT_BINARY) {
+                if (dataType == this.typeOids.oid("datetime2")) {
+                    return decodeSqlServerBinaryDateTime2(buffer);
+                }
+                if (this.typeOids.binaryProtocolType(dataType) == io.r2dbc.kingbase.codec.KingbaseESObjectId.DATE) {
+                    return decodeBinaryDate(buffer).atStartOfDay();
+                }
+                return decodeBinaryTimestamp(buffer);
+            }
             String text = ByteBufUtils.decode(buffer).trim().replace(' ', 'T');
             if (text.length() == 10) {
                 return LocalDate.parse(text).atStartOfDay();

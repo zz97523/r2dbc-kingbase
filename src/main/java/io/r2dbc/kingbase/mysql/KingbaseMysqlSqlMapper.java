@@ -38,11 +38,7 @@ public final class KingbaseMysqlSqlMapper implements KingbaseSqlMapper {
     public String map(String sql) {
         Assert.requireNonNull(sql, "sql must not be null");
 
-        if (sql.indexOf('?') < 0) {
-            return sql;
-        }
-
-        if (containsDollarParameter(sql)) {
+        if (sql.indexOf('?') >= 0 && containsDollarParameter(sql)) {
             throw new IllegalArgumentException(
                 "Cannot mix '?' and '$n' placeholders in Kingbase MySQL mode SQL: " + sql);
         }
@@ -57,6 +53,18 @@ public final class KingbaseMysqlSqlMapper implements KingbaseSqlMapper {
 
             // line comment --
             if (c == '-' && i + 1 < length && sql.charAt(i + 1) == '-') {
+                int end = sql.indexOf('\n', i);
+                if (end < 0) {
+                    out.append(sql, i, length);
+                    break;
+                }
+                out.append(sql, i, end + 1);
+                i = end + 1;
+                continue;
+            }
+
+            // MySQL line comment #
+            if (c == '#') {
                 int end = sql.indexOf('\n', i);
                 if (end < 0) {
                     out.append(sql, i, length);
@@ -134,6 +142,11 @@ public final class KingbaseMysqlSqlMapper implements KingbaseSqlMapper {
             char c = sql.charAt(i);
 
             if (c == '-' && i + 1 < length && sql.charAt(i + 1) == '-') {
+                int end = sql.indexOf('\n', i);
+                i = end < 0 ? length : end + 1;
+                continue;
+            }
+            if (c == '#') {
                 int end = sql.indexOf('\n', i);
                 i = end < 0 ? length : end + 1;
                 continue;

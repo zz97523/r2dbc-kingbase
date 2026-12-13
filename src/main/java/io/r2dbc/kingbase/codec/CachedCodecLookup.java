@@ -78,23 +78,10 @@ class CachedCodecLookup implements CodecLookup {
                 CodecMetadata metadata = (CodecMetadata) c;
                 cacheEncode(c, metadata.type());
                 arrayClass.ifPresent(ac -> cacheEncode(c, ac));
-                for (KingbaseESTypeIdentifier identifier : metadata.getDataTypes()) {
-                    for (Format format : metadata.getFormats()) {
-                        cacheDecode(c, metadata.type(), identifier, format);
-                        arrayClass.ifPresent(ac -> cacheDecode(c, ac, identifier, format));
-                    }
-                }
             }
         }
-        // Handle decode to Object.class support
-        for (KingbaseESObjectId identifier : KingbaseESObjectId.values()) {
-            for (Format format : Format.all()) {
-                Codec<?> c = this.delegate.findDecodeCodec(identifier.getObjectId(), format, Object.class);
-                if (c != null) {
-                    cacheDecode(c, Object.class, identifier, format);
-                }
-            }
-        }
+        // Compatibility codecs can decode additional OIDs beyond their metadata. Decode cache
+        // entries are therefore populated lazily so codec priority and canDecode() stay correct.
     }
 
     @Override

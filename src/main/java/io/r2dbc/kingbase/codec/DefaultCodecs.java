@@ -182,6 +182,21 @@ public final class DefaultCodecs implements Codecs, CodecRegistry {
         this.codecLookup.afterCodecAdded();
     }
 
+    /**
+     * Add codecs in lookup-priority order and rebuild the lookup cache once.
+     *
+     * @param codecs codecs whose first element has the highest priority
+     */
+    public void addFirst(List<? extends Codec<?>> codecs) {
+        Assert.requireNonNull(codecs, "codecs must not be null");
+        if (codecs.isEmpty()) {
+            return;
+        }
+        codecs.forEach(codec -> Assert.requireNonNull(codec, "codec must not be null"));
+        this.codecs.addAll(0, codecs);
+        this.codecLookup.afterCodecAdded();
+    }
+
     @Override
     public void addLast(Codec<?> codec) {
         Assert.requireNonNull(codec, "codec must not be null");

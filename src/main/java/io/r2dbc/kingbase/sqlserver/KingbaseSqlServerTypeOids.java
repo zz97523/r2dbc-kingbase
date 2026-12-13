@@ -100,6 +100,9 @@ final class KingbaseSqlServerTypeOids {
     /** Preferred Java number class for Row.get(index) and column metadata. */
     private final Map<Integer, Class<?>> numericJavaTypes = new HashMap<>();
 
+    /** PostgreSQL-wire binary representation used by Kingbase SQL Server-mode aliases/domains. */
+    private final Map<Integer, KingbaseESObjectId> binaryProtocolTypes = new HashMap<>();
+
     private final Set<Integer> textOids = new HashSet<>();
 
     /** Character types whose default Java representation is String (excludes CLOB/NCLOB). */
@@ -265,6 +268,9 @@ final class KingbaseSqlServerTypeOids {
         this.numericOids.addAll(this.textOids);
         this.booleanOids.addAll(this.textOids);
         this.uuidOids.addAll(this.textOids);
+        for (KingbaseESObjectId oid : KingbaseESObjectId.values()) {
+            this.binaryProtocolTypes.put(oid.getObjectId(), oid);
+        }
     }
 
     void accept(String typname, int oid, String namespace) {
@@ -288,6 +294,7 @@ final class KingbaseSqlServerTypeOids {
         }
         switch (name) {
             case "date":
+                registerBinaryProtocolType(oid, DATE);
                 this.dateOids.add(oid);
                 this.timestampOids.add(oid);
                 if (!systemCatalog) {
@@ -297,11 +304,13 @@ final class KingbaseSqlServerTypeOids {
                 }
                 break;
             case "time":
+                registerBinaryProtocolType(oid, TIME);
                 this.timeOids.add(oid);
                 setEncodeTime(oid);
                 break;
             case "datetime":
             case "smalldatetime":
+                registerBinaryProtocolType(oid, TIMESTAMP);
                 this.timestampOids.add(oid);
                 this.dateOids.add(oid);
                 if (!systemCatalog) {
@@ -309,6 +318,7 @@ final class KingbaseSqlServerTypeOids {
                 }
                 break;
             case "datetime2":
+                registerBinaryProtocolType(oid, TIMESTAMP);
                 this.timestampOids.add(oid);
                 this.dateOids.add(oid);
                 if (!systemCatalog) {
@@ -327,6 +337,7 @@ final class KingbaseSqlServerTypeOids {
                 }
                 break;
             case "datetimeoffset":
+                registerBinaryProtocolType(oid, TIMESTAMPTZ);
                 this.timestampOids.add(oid);
                 if (!systemCatalog) {
                     this.encodeTimestamptz = oid;
@@ -335,6 +346,7 @@ final class KingbaseSqlServerTypeOids {
                 }
                 break;
             case "bit":
+                registerBinaryProtocolType(oid, BIT);
                 this.bitOids.add(oid);
                 this.booleanOids.add(oid);
                 if (!systemCatalog) {
@@ -346,6 +358,7 @@ final class KingbaseSqlServerTypeOids {
                 }
                 break;
             case "varbit":
+                registerBinaryProtocolType(oid, VARBIT);
                 this.bitOids.add(oid);
                 if (!systemCatalog || !KingbaseESObjectId.isValid(oid)) {
                     this.encodeVarbit = oid;
@@ -353,24 +366,30 @@ final class KingbaseSqlServerTypeOids {
                 break;
             case "tinyint":
             case "smallint":
+                registerBinaryProtocolType(oid, INT2);
                 addNumericType(oid, Short.class);
                 break;
             case "int":
             case "integer":
+                registerBinaryProtocolType(oid, INT4);
                 addNumericType(oid, Integer.class);
                 break;
             case "bigint":
+                registerBinaryProtocolType(oid, INT8);
                 addNumericType(oid, Long.class);
                 break;
             case "real":
+                registerBinaryProtocolType(oid, FLOAT4);
                 addNumericType(oid, Float.class);
                 break;
             case "float":
             case "double":
+                registerBinaryProtocolType(oid, FLOAT8);
                 addNumericType(oid, Double.class);
                 break;
             case "decimal":
             case "numeric":
+                registerBinaryProtocolType(oid, NUMERIC);
                 addNumericType(oid, BigDecimal.class);
                 break;
             case "smallmoney":
@@ -459,6 +478,7 @@ final class KingbaseSqlServerTypeOids {
                 break;
             case "uniqueidentifier":
             case "uuid":
+                registerBinaryProtocolType(oid, UUID);
                 this.uuidOids.add(oid);
                 this.textOids.add(oid);
                 setEncodeUuid(oid);
@@ -496,6 +516,14 @@ final class KingbaseSqlServerTypeOids {
         this.bitOids.add(oid);
         this.booleanOids.add(oid);
         this.numericJavaTypes.put(oid, javaType);
+    }
+
+    private void registerBinaryProtocolType(int oid, KingbaseESObjectId protocolType) {
+        this.binaryProtocolTypes.put(oid, protocolType);
+    }
+
+    KingbaseESObjectId binaryProtocolType(int oid) {
+        return this.binaryProtocolTypes.get(oid);
     }
 
     int oid(String typname) {

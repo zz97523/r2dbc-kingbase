@@ -48,6 +48,7 @@ import static io.r2dbc.kingbase.oracle.KingbaseOracleCodecSupport.resolveBindOid
 import static io.r2dbc.kingbase.oracle.KingbaseOracleTypeOids.equalsProtocolType;
 import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIME;
 import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIMETZ;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
 
 /**
  * Temporal codecs for Kingbase Oracle mode.
@@ -55,6 +56,12 @@ import static io.r2dbc.kingbase.codec.KingbaseESObjectId.TIMETZ;
  * Oracle {@code DATE} includes time-of-day → default Java type is {@link LocalDateTime}.
  */
 final class KingbaseOracleTemporalCodecs {
+
+    private static final LocalDateTime PG_EPOCH = LocalDate.of(2000, 1, 1).atStartOfDay();
+
+    private static final Instant PG_EPOCH_INSTANT = PG_EPOCH.toInstant(ZoneOffset.UTC);
+
+    private static final long MICROS_PER_SECOND = 1_000_000L;
 
     private static final DateTimeFormatter SHORT_OFFSET_DATE_TIME_FORMATTER =
         new DateTimeFormatterBuilder()
@@ -102,6 +109,51 @@ final class KingbaseOracleTemporalCodecs {
         "^([+-])?(\\d+)-(\\d+)$");
 
     private KingbaseOracleTemporalCodecs() {
+    }
+
+    private static LocalDateTime decodeBinaryTimestamp(ByteBuf buffer) {
+        long micros = buffer.readLong();
+        return PG_EPOCH.plusSeconds(Math.floorDiv(micros, MICROS_PER_SECOND))
+            .plusNanos(Math.floorMod(micros, MICROS_PER_SECOND) * 1_000L);
+    }
+
+    private static Instant decodeBinaryInstant(ByteBuf buffer) {
+        long micros = buffer.readLong();
+        return PG_EPOCH_INSTANT.plusSeconds(Math.floorDiv(micros, MICROS_PER_SECOND))
+            .plusNanos(Math.floorMod(micros, MICROS_PER_SECOND) * 1_000L);
+    }
+
+    private static LocalTime decodeBinaryTime(ByteBuf buffer) {
+        long micros = buffer.readLong();
+        return LocalTime.ofNanoOfDay(micros * 1_000L);
+    }
+
+    private static OffsetTime decodeBinaryOffsetTime(ByteBuf buffer) {
+        LocalTime utcTime = decodeBinaryTime(buffer);
+        int offsetSeconds = -buffer.readInt();
+        return OffsetTime.of(utcTime.plusSeconds(offsetSeconds), ZoneOffset.ofTotalSeconds(offsetSeconds));
+    }
+
+    private static Duration decodeBinaryDuration(ByteBuf buffer, boolean nanosecondPayload) {
+        long subDay = buffer.readLong();
+        int days = buffer.readInt();
+        int months = buffer.readInt();
+        if (months != 0) {
+            throw new IllegalArgumentException("Cannot decode a month-bearing interval as Duration");
+        }
+        if (nanosecondPayload) {
+            return Duration.ofDays(days).plusSeconds(Math.floorDiv(subDay, 1_000_000_000L))
+                .plusNanos(Math.floorMod(subDay, 1_000_000_000L));
+        }
+        return Duration.ofDays(days).plusSeconds(Math.floorDiv(subDay, MICROS_PER_SECOND))
+            .plusNanos(Math.floorMod(subDay, MICROS_PER_SECOND) * 1_000L);
+    }
+
+    private static Period decodeBinaryPeriod(ByteBuf buffer) {
+        buffer.readLong();
+        int days = buffer.readInt();
+        int months = buffer.readInt();
+        return Period.of(months / 12, months % 12, days);
     }
 
     private static long fractionToNanos(String fraction) {
@@ -285,6 +337,9 @@ final class KingbaseOracleTemporalCodecs {
 
         @Override
         LocalDateTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends LocalDateTime> type) {
+            if (format == FORMAT_BINARY) {
+                return decodeBinaryTimestamp(buffer);
+            }
             return parseLocalDateTime(ByteBufUtils.decode(buffer).trim());
         }
 
@@ -325,6 +380,9 @@ final class KingbaseOracleTemporalCodecs {
 
         @Override
         LocalDateTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends LocalDateTime> type) {
+            if (format == FORMAT_BINARY) {
+                return decodeBinaryTimestamp(buffer);
+            }
             return parseLocalDateTime(ByteBufUtils.decode(buffer).trim());
         }
 
@@ -362,6 +420,12 @@ final class KingbaseOracleTemporalCodecs {
 
         @Override
         LocalDate doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends LocalDate> type) {
+            if (format == FORMAT_BINARY) {
+                if (buffer.readableBytes() == Integer.BYTES) {
+                    return LocalDate.of(2000, 1, 1).plusDays(buffer.readInt());
+                }
+                return decodeBinaryTimestamp(buffer).toLocalDate();
+            }
             return parseLocalDateTime(ByteBufUtils.decode(buffer).trim()).toLocalDate();
         }
 
@@ -395,6 +459,12 @@ final class KingbaseOracleTemporalCodecs {
 
         @Override
         LocalTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends LocalTime> type) {
+            if (format == FORMAT_BINARY) {
+                if (this.typeOids.isTime(dataType) && !this.typeOids.isTimestamp(dataType)) {
+                    return decodeBinaryTime(buffer);
+                }
+                return decodeBinaryTimestamp(buffer).toLocalTime();
+            }
             String text = ByteBufUtils.decode(buffer).trim();
             if (text.contains(" ")) {
                 return parseLocalDateTime(text).toLocalTime();
@@ -431,6 +501,11 @@ final class KingbaseOracleTemporalCodecs {
         }
 
         @Override
+        public Iterable<io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier> getDataTypes() {
+            return java.util.Arrays.<io.r2dbc.kingbase.codec.KingbaseESTypeIdentifier>asList(TIME, TIMETZ);
+        }
+
+        @Override
         public boolean canDecode(int dataType, Format format, Class<?> type) {
             return type == OffsetTime.class
                 && this.typeOids.canDecodeTextExtension(dataType, format,
@@ -439,6 +514,12 @@ final class KingbaseOracleTemporalCodecs {
 
         @Override
         OffsetTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends OffsetTime> type) {
+            if (format == FORMAT_BINARY) {
+                if (buffer.readableBytes() == Long.BYTES + Integer.BYTES) {
+                    return decodeBinaryOffsetTime(buffer);
+                }
+                return decodeBinaryTimestamp(buffer).toLocalTime().atOffset(ZoneOffset.UTC);
+            }
             return parseOffsetTime(ByteBufUtils.decode(buffer));
         }
 
@@ -473,6 +554,9 @@ final class KingbaseOracleTemporalCodecs {
 
         @Override
         Instant doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Instant> type) {
+            if (format == FORMAT_BINARY) {
+                return decodeBinaryInstant(buffer);
+            }
             return parseOffsetDateTime(ByteBufUtils.decode(buffer)).toInstant();
         }
 
@@ -502,6 +586,9 @@ final class KingbaseOracleTemporalCodecs {
 
         @Override
         OffsetDateTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends OffsetDateTime> type) {
+            if (format == FORMAT_BINARY) {
+                return decodeBinaryInstant(buffer).atOffset(ZoneOffset.UTC);
+            }
             return parseOffsetDateTime(ByteBufUtils.decode(buffer));
         }
 
@@ -531,6 +618,9 @@ final class KingbaseOracleTemporalCodecs {
 
         @Override
         ZonedDateTime doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends ZonedDateTime> type) {
+            if (format == FORMAT_BINARY) {
+                return decodeBinaryInstant(buffer).atZone(ZoneOffset.UTC);
+            }
             return parseOffsetDateTime(ByteBufUtils.decode(buffer)).toZonedDateTime();
         }
 
@@ -563,6 +653,11 @@ final class KingbaseOracleTemporalCodecs {
 
         @Override
         Duration doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Duration> type) {
+            if (format == FORMAT_BINARY) {
+                return decodeBinaryDuration(buffer,
+                    this.typeOids.isIntervalDs(dataType)
+                        && !equalsProtocolType(dataType, io.r2dbc.kingbase.codec.KingbaseESObjectId.INTERVAL));
+            }
             String text = ByteBufUtils.decode(buffer).trim();
             try {
                 return Duration.parse(text);
@@ -663,6 +758,9 @@ final class KingbaseOracleTemporalCodecs {
 
         @Override
         Period doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Period> type) {
+            if (format == FORMAT_BINARY) {
+                return decodeBinaryPeriod(buffer);
+            }
             String text = ByteBufUtils.decode(buffer).trim();
             try {
                 return Period.parse(text);

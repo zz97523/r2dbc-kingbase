@@ -117,8 +117,15 @@ final class KingbaseSqlServerBooleanCodec implements Codec<Boolean>, CodecMetada
             return null;
         }
 
-        if (format == FORMAT_BINARY && KingbaseESObjectId.isValid(dataType)) {
-            KingbaseESObjectId oid = KingbaseESObjectId.valueOf(dataType);
+        if (format == FORMAT_BINARY) {
+            if (dataType == this.typeOids.oid("bit")) {
+                return buffer.readUnsignedByte() != 0;
+            }
+            KingbaseESObjectId oid = this.typeOids.binaryProtocolType(dataType);
+            if (oid == null && KingbaseESObjectId.isValid(dataType)) {
+                oid = KingbaseESObjectId.valueOf(dataType);
+            }
+            if (oid != null) {
             switch (oid) {
                 case BOOL:
                     return buffer.readBoolean();
@@ -129,9 +136,15 @@ final class KingbaseSqlServerBooleanCodec implements Codec<Boolean>, CodecMetada
                 case INT8:
                     return buffer.readLong() != 0L;
                 case NUMERIC:
-                    break;
+                    return KingbaseSqlServerCodecSupport.decodeNumber(buffer, dataType, format,
+                        this.typeOids).doubleValue() != 0D;
+                case BIT:
+                case VARBIT:
+                    int length = buffer.readInt();
+                    return length > 0 && (buffer.readUnsignedByte() & 0x80) != 0;
                 default:
                     break;
+            }
             }
         }
 

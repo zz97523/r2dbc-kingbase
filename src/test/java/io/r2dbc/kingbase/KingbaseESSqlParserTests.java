@@ -52,6 +52,17 @@ class KingbaseESSqlParserTests {
             }
 
             @Test
+            void oracleAlternativeQuotedStringIsTokenizedWithoutParsingItsContents() {
+                String sql = "q'[text;$1:?]'";
+                ParsedSql parsedSql = KingbaseESSqlParser.parse(sql, KingbaseMode.ORACLE);
+
+                assertThat(parsedSql.getStatements()).hasSize(1);
+                assertThat(parsedSql.getParameterCount()).isZero();
+                assertThat(parsedSql.getStatements().get(0).getTokens()).containsExactly(
+                    new ParsedSql.Token(ParsedSql.TokenType.STRING_CONSTANT, sql));
+            }
+
+            @Test
             void quotedIdentifierIsTokenized() {
                 assertTokenEquals("\"test\"", ParsedSql.TokenType.QUOTED_IDENTIFIER);
             }
@@ -162,6 +173,12 @@ class KingbaseESSqlParserTests {
                 assertThatIllegalArgumentException().isThrownBy(() -> KingbaseESSqlParser.parse("$abc"));
             }
 
+            @Test
+            void unclosedOracleAlternativeQuoteThrowsIllegalArgumentException() {
+                assertThatIllegalArgumentException().isThrownBy(
+                    () -> KingbaseESSqlParser.parse("q'[test'", KingbaseMode.ORACLE));
+            }
+
         }
 
         @Nested
@@ -264,6 +281,46 @@ class KingbaseESSqlParserTests {
                     new ParsedSql.Token(ParsedSql.TokenType.STATEMENT_END, ";"),
                     new ParsedSql.Token(ParsedSql.TokenType.DEFAULT, "END")
                 );
+            }
+
+            @Test
+            void mysqlBacktickIdentifierDoesNotExposeParametersOrStatementEnds() {
+                ParsedSql parsedSql = KingbaseESSqlParser.parse("SELECT `a;$1`", KingbaseMode.MYSQL);
+
+                assertThat(parsedSql.getStatements()).hasSize(1);
+                assertThat(parsedSql.getParameterCount()).isZero();
+                assertThat(parsedSql.getStatements().get(0).getTokens()).contains(
+                    new ParsedSql.Token(ParsedSql.TokenType.QUOTED_IDENTIFIER, "`a;$1`"));
+            }
+
+            @Test
+            void mysqlHashCommentDoesNotExposeParametersOrStatementEnds() {
+                ParsedSql parsedSql = KingbaseESSqlParser.parse("SELECT 1 # ; $1 ?\n", KingbaseMode.MYSQL);
+
+                assertThat(parsedSql.getStatements()).hasSize(1);
+                assertThat(parsedSql.getParameterCount()).isZero();
+                assertThat(parsedSql.getStatements().get(0).getTokens()).contains(
+                    new ParsedSql.Token(ParsedSql.TokenType.COMMENT, "# ; $1 ?"));
+            }
+
+            @Test
+            void mysqlBackslashEscapedQuoteDoesNotExposeLiteralContents() {
+                ParsedSql parsedSql = KingbaseESSqlParser.parse("SELECT 'a\\'b;?$1'", KingbaseMode.MYSQL);
+
+                assertThat(parsedSql.getStatements()).hasSize(1);
+                assertThat(parsedSql.getParameterCount()).isZero();
+                assertThat(parsedSql.getStatements().get(0).getTokens()).contains(
+                    new ParsedSql.Token(ParsedSql.TokenType.STRING_CONSTANT, "'a\\'b;?$1'"));
+            }
+
+            @Test
+            void sqlServerBracketIdentifierDoesNotExposeParametersOrStatementEnds() {
+                ParsedSql parsedSql = KingbaseESSqlParser.parse("SELECT [a;?$1]]b]", KingbaseMode.SQLSERVER);
+
+                assertThat(parsedSql.getStatements()).hasSize(1);
+                assertThat(parsedSql.getParameterCount()).isZero();
+                assertThat(parsedSql.getStatements().get(0).getTokens()).contains(
+                    new ParsedSql.Token(ParsedSql.TokenType.QUOTED_IDENTIFIER, "[a;?$1]]b]"));
             }
 
         }

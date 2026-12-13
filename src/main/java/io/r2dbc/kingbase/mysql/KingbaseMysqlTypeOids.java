@@ -381,10 +381,10 @@ final class KingbaseMysqlTypeOids {
                 this.dateOids.add(oid);
                 this.timeOids.add(oid);
                 this.timestampOids.add(oid);
-                // Prefer unbounded text types for default string encode
-                if ("text".equals(name) || "longtext".equals(name) || "mediumtext".equals(name)
-                    || "tinytext".equals(name) || "clob".equals(name) || "nclob".equals(name)
-                    || this.encodeText == VARCHAR.getObjectId()) {
+                // Use the unbounded pg_catalog TEXT type for default String parameters.
+                // Length-constrained domains such as TINYTEXT must never replace it merely
+                // because their catalog row is visited later.
+                if ("text".equals(name)) {
                     this.encodeText = oid;
                 }
                 break;

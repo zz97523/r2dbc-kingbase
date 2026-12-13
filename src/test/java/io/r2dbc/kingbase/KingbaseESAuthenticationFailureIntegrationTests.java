@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import reactor.core.publisher.Mono;
 
-import static io.r2dbc.kingbase.KingbaseESConnectionFactoryProvider.LEGACY_DRIVER;
+import static io.r2dbc.kingbase.KingbaseConnectionFactoryProvider.KINGBASE_DRIVER;
 import static io.r2dbc.spi.ConnectionFactoryOptions.DATABASE;
 import static io.r2dbc.spi.ConnectionFactoryOptions.DRIVER;
 import static io.r2dbc.spi.ConnectionFactoryOptions.HOST;
@@ -45,7 +45,8 @@ final class KingbaseESAuthenticationFailureIntegrationTests {
     @Test
     void authExceptionCausedByWrongCredentials() {
         final ConnectionFactory connectionFactory = ConnectionFactories.get(ConnectionFactoryOptions.builder()
-            .option(DRIVER, LEGACY_DRIVER)
+            .option(DRIVER, KINGBASE_DRIVER)
+            .option(KingbaseConnectionFactoryProvider.MODE, KingbaseMode.POSTGRESQL)
             .option(DATABASE, SERVER.getDatabase())
             .option(HOST, SERVER.getHost())
             .option(PORT, SERVER.getPort())

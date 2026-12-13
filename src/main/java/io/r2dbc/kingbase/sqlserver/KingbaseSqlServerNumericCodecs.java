@@ -60,7 +60,7 @@ final class KingbaseSqlServerNumericCodecs {
 
         @Override
         Byte doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Byte> type) {
-            return decodeNumber(buffer, dataType, format).byteValue();
+            return decodeNumber(buffer, dataType, format, this.typeOids).byteValue();
         }
     }
 
@@ -72,7 +72,7 @@ final class KingbaseSqlServerNumericCodecs {
 
         @Override
         Short doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Short> type) {
-            return decodeNumber(buffer, dataType, format).shortValue();
+            return decodeNumber(buffer, dataType, format, this.typeOids).shortValue();
         }
     }
 
@@ -88,7 +88,7 @@ final class KingbaseSqlServerNumericCodecs {
 
         @Override
         Integer doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Integer> type) {
-            return decodeNumber(buffer, dataType, format).intValue();
+            return decodeNumber(buffer, dataType, format, this.typeOids).intValue();
         }
     }
 
@@ -100,7 +100,7 @@ final class KingbaseSqlServerNumericCodecs {
 
         @Override
         Long doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Long> type) {
-            return decodeNumber(buffer, dataType, format).longValue();
+            return decodeNumber(buffer, dataType, format, this.typeOids).longValue();
         }
     }
 
@@ -112,7 +112,7 @@ final class KingbaseSqlServerNumericCodecs {
 
         @Override
         Float doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Float> type) {
-            return decodeNumber(buffer, dataType, format).floatValue();
+            return decodeNumber(buffer, dataType, format, this.typeOids).floatValue();
         }
     }
 
@@ -124,7 +124,7 @@ final class KingbaseSqlServerNumericCodecs {
 
         @Override
         Double doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends Double> type) {
-            return decodeNumber(buffer, dataType, format).doubleValue();
+            return decodeNumber(buffer, dataType, format, this.typeOids).doubleValue();
         }
     }
 
@@ -140,7 +140,7 @@ final class KingbaseSqlServerNumericCodecs {
 
         @Override
         BigDecimal doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends BigDecimal> type) {
-            return toBigDecimal(decodeNumber(buffer, dataType, format));
+            return toBigDecimal(decodeNumber(buffer, dataType, format, this.typeOids));
         }
     }
 
@@ -152,7 +152,7 @@ final class KingbaseSqlServerNumericCodecs {
 
         @Override
         BigInteger doDecode(ByteBuf buffer, int dataType, Format format, Class<? extends BigInteger> type) {
-            return toBigInteger(decodeNumber(buffer, dataType, format));
+            return toBigInteger(decodeNumber(buffer, dataType, format, this.typeOids));
         }
     }
 

@@ -20,12 +20,14 @@ import io.r2dbc.kingbase.util.ByteBufUtils;
 
 import javax.annotation.Nullable;
 import java.util.BitSet;
+import java.util.Arrays;
 import java.util.Collections;
 
 import static io.r2dbc.kingbase.client.EncodedParameter.NULL_VALUE;
 import static io.r2dbc.kingbase.codec.KingbaseESObjectId.BIT;
 import static io.r2dbc.kingbase.codec.KingbaseESObjectId.VARBIT;
 import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
+import static io.r2dbc.kingbase.message.Format.FORMAT_BINARY;
 
 /** Oracle-mode codec for PostgreSQL-wire BIT and VARBIT values. */
 final class KingbaseOracleBitSetCodec implements Codec<BitSet>, CodecMetadata {
@@ -43,7 +45,7 @@ final class KingbaseOracleBitSetCodec implements Codec<BitSet>, CodecMetadata {
 
     @Override
     public Iterable<Format> getFormats() {
-        return Collections.singleton(FORMAT_TEXT);
+        return Arrays.asList(FORMAT_TEXT, FORMAT_BINARY);
     }
 
     @Override
@@ -53,7 +55,7 @@ final class KingbaseOracleBitSetCodec implements Codec<BitSet>, CodecMetadata {
 
     @Override
     public boolean canDecode(int dataType, Format format, Class<?> type) {
-        return type == BitSet.class && format == FORMAT_TEXT && isBitString(dataType);
+        return type == BitSet.class && isBitString(dataType);
     }
 
     @Override
@@ -71,6 +73,18 @@ final class KingbaseOracleBitSetCodec implements Codec<BitSet>, CodecMetadata {
                                    Class<? extends BitSet> type) {
         if (buffer == null) {
             return null;
+        }
+        if (format == FORMAT_BINARY) {
+            int bitLength = buffer.readInt();
+            BitSet result = new BitSet(bitLength);
+            for (int bit = 0; bit < bitLength; bit++) {
+                int byteIndex = bit / 8;
+                int bitInByte = 7 - bit % 8;
+                if ((buffer.getUnsignedByte(buffer.readerIndex() + byteIndex) & (1 << bitInByte)) != 0) {
+                    result.set(bitLength - 1 - bit);
+                }
+            }
+            return result;
         }
         String text = ByteBufUtils.decode(buffer);
         BitSet result = new BitSet(text.length());
