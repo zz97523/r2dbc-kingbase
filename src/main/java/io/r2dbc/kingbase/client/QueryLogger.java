@@ -27,7 +27,7 @@ public final class QueryLogger {
     private static final Logger QUERY_LOGGER = Loggers.getLogger("io.r2dbc.kingbase.QUERY");
 
     public static void logQuery(ConnectionContext context, String query) {
-        QUERY_LOGGER.debug(context.getMessage("Executing query: {}"), query);
+        QUERY_LOGGER.debug(context.getMessage("Executing query: {} characters"), query.length());
     }
 
 }

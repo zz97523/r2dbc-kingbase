@@ -90,7 +90,7 @@ public final class CancelRequest implements FrontendMessage {
     public String toString() {
         return "CancelRequest{" +
             "processId=" + this.processId +
-            ", secretKey=" + Arrays.toString(this.secretKey) +
+            ", secretKey=..." +
             '}';
     }
 

@@ -28,8 +28,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Mono;
 
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.EnumSet;
 import java.util.List;
 
 import static io.r2dbc.kingbase.codec.KingbaseESObjectId.INT2;
@@ -82,13 +80,9 @@ class CachedCodecLookupUnitTest {
     void findCodec() {
         List<Codec<?>> codecList = Arrays.asList(this.stringCodec, this.integerCodec);
         doReturn(String.class).when(this.stringCodec).type();
-        doReturn(Collections.singleton((KingbaseESTypeIdentifier) VARCHAR)).when(this.stringCodec).getDataTypes();
-        doReturn(EnumSet.of(FORMAT_TEXT)).when(this.stringCodec).getFormats();
         lenient().doReturn(true).when(this.stringCodec)
             .canDecode(VARCHAR.getObjectId(), FORMAT_TEXT, String.class);
         doReturn(Integer.class).when(this.integerCodec).type();
-        doReturn(Collections.singleton((KingbaseESTypeIdentifier) INT4)).when(this.integerCodec).getDataTypes();
-        doReturn(EnumSet.of(FORMAT_TEXT)).when(this.integerCodec).getFormats();
         lenient().doReturn(true).when(this.integerCodec)
             .canDecode(INT4.getObjectId(), FORMAT_TEXT, Integer.class);
         codecList.forEach(this.codecs::addFirst);
@@ -126,16 +120,10 @@ class CachedCodecLookupUnitTest {
     @Test
     void revalidatesValueSensitiveEncodeCodecFromClassCache() {
         doReturn(String.class).when(this.stringCodec).type();
-        doReturn(Collections.singleton((KingbaseESTypeIdentifier) VARCHAR))
-            .when(this.stringCodec).getDataTypes();
-        doReturn(EnumSet.of(FORMAT_TEXT)).when(this.stringCodec).getFormats();
         doReturn(true).when(this.stringCodec).canEncode("first");
         doReturn(false).when(this.stringCodec).canEncode("second");
 
         doReturn(String.class).when(this.alternateStringCodec).type();
-        doReturn(Collections.singleton((KingbaseESTypeIdentifier) VARCHAR))
-            .when(this.alternateStringCodec).getDataTypes();
-        doReturn(EnumSet.of(FORMAT_TEXT)).when(this.alternateStringCodec).getFormats();
         doReturn(true).when(this.alternateStringCodec).canEncode("second");
 
         this.codecs.addFirst(this.alternateStringCodec);

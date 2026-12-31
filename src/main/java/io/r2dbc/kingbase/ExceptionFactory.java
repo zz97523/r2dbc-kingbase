@@ -75,6 +75,14 @@ final class ExceptionFactory {
      */
     private static R2dbcException createException(ErrorDetails errorDetails, String sql) {
 
+        // Server diagnostics can include user data, even for statements with only placeholders.
+        errorDetails = safeDetails(errorDetails);
+        if (sql != null && (sql.indexOf('\'') >= 0 || sql.indexOf('"') >= 0
+            || sql.indexOf('[') >= 0 || sql.indexOf('$') >= 0 || sql.contains("--") || sql.contains("/*")
+            || sql.matches("(?is).*\\b(?:password|0x[0-9a-f]+)\\b.*"))) {
+            sql = null;
+        }
+
         switch (errorDetails.getCode()) {
             case "42501":
                 return new KingbaseESPermissionDeniedException(errorDetails, sql);
@@ -133,6 +141,25 @@ final class ExceptionFactory {
         } else {
             sink.next(message);
         }
+    }
+
+    static ErrorDetails safeDetails(ErrorDetails details) {
+        String code = details.getCode();
+        String message;
+        if (code.startsWith("28")) {
+            message = "Authentication or authorization failed";
+        } else if (code.startsWith("22") || "42804".equals(code)) {
+            message = "Invalid data or incompatible parameter type";
+        } else if (code.startsWith("23")) {
+            message = "Data integrity constraint violated";
+        } else if ("P0013".equals(code)) {
+            message = "Invalid ROWID";
+        } else if ("57014".equals(code)) {
+            message = "canceling statement due to user request";
+        } else {
+            message = "Database error (SQLState " + code + ")";
+        }
+        return ErrorDetails.fromCodeAndMessage(code, message);
     }
 
     /**

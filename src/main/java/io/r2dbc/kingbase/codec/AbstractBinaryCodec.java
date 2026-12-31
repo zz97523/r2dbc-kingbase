@@ -80,7 +80,20 @@ abstract class AbstractBinaryCodec<T> extends AbstractCodec<T> implements ArrayC
         return Collections.singleton(BYTEA);
     }
 
-    byte[] decode(Format format, ByteBuf byteBuf) {
+    static String encodeArrayElement(ByteBuf value) {
+        try {
+            // The array parser consumes one level of escaping before BYTEA sees the hex prefix.
+            return ArrayCodec.escapeArrayElement("\\x" + ByteBufUtil.hexDump(value));
+        } finally {
+            value.release();
+        }
+    }
+
+    byte[] decode(Format format, ByteBuf byteBuf, KingbaseESTypeIdentifier dataType) {
+        if (format == FORMAT_TEXT && dataType == BYTEA_ARRAY &&
+            !(byteBuf.readableBytes() >= 2 && byteBuf.getByte(byteBuf.readerIndex()) == '\\' && byteBuf.getByte(byteBuf.readerIndex() + 1) == 'x')) {
+            return decodeEscapedElement(byteBuf);
+        }
         if (format == FORMAT_TEXT) {
             return decodeFromHex(byteBuf);
         }
@@ -89,6 +102,34 @@ abstract class AbstractBinaryCodec<T> extends AbstractCodec<T> implements ArrayC
         byteBuf.readBytes(decoded);
 
         return decoded;
+    }
+
+    // With bytea_output=escape, BYTEA[] elements contain octal escapes and doubled backslashes.
+    private static byte[] decodeEscapedElement(ByteBuf buffer) {
+        byte[] bytes = new byte[buffer.readableBytes()];
+        int count = 0;
+        while (buffer.isReadable()) {
+            byte ch = buffer.readByte();
+            if (ch == '\\') {
+                if (!buffer.isReadable()) {
+                    throw new IllegalArgumentException("Incomplete BYTEA array escape");
+                }
+                ch = buffer.readByte();
+                if (ch != '\\') {
+                    if (ch < '0' || ch > '3' || buffer.readableBytes() < 2) {
+                        throw new IllegalArgumentException("Invalid BYTEA array escape");
+                    }
+                    int middle = buffer.readByte() - '0';
+                    int last = buffer.readByte() - '0';
+                    if (middle < 0 || middle > 7 || last < 0 || last > 7) {
+                        throw new IllegalArgumentException("Invalid BYTEA array escape");
+                    }
+                    ch = (byte) (((ch - '0') << 6) | (middle << 3) | last);
+                }
+            }
+            bytes[count++] = ch;
+        }
+        return count == bytes.length ? bytes : java.util.Arrays.copyOf(bytes, count);
     }
 
     ByteBuf encodeToHex(ByteBuf value) {

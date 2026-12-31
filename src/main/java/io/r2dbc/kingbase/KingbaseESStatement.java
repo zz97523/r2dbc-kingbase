@@ -85,7 +85,7 @@ final class KingbaseESStatement implements io.r2dbc.kingbase.api.KingbaseESState
         this.bindings = new ArrayDeque<>(this.parsedSql.getParameterCount());
 
         if (this.parsedSql.getStatementCount() > 1 && this.parsedSql.getParameterCount() > 0) {
-            throw new IllegalArgumentException(String.format("Statement '%s' cannot be created. This is often due to the presence of both multiple statements and parameters at the same time.", sql));
+            throw new IllegalArgumentException("Statement cannot be created. This is often due to the presence of both multiple statements and parameters at the same time.");
         }
 
         fetchSize(this.resources.getConfiguration().getFetchSize(mappedSql));
@@ -180,7 +180,7 @@ final class KingbaseESStatement implements io.r2dbc.kingbase.api.KingbaseESState
         return "KingbaseESStatement{" +
             "bindings=" + this.bindings +
             ", context=" + this.resources +
-            ", sql='" + this.parsedSql.getSql() + '\'' +
+            ", sqlLength=" + this.parsedSql.getSql().length() +
             ", generatedColumns=" + Arrays.toString(this.generatedColumns) +
             '}';
     }
@@ -270,7 +270,10 @@ final class KingbaseESStatement implements io.r2dbc.kingbase.api.KingbaseESState
 
         return exchange.windowUntil(WINDOW_UNTIL)
             .doOnDiscard(ReferenceCounted.class, ReferenceCountUtil::release) // ensure release of rows within WindowPredicate
-            .map(messages -> KingbaseESResult.toResult(this.resources, messages, factory))
+            // Drain rows already prefetched into this window, even when downstream has no demand left.
+            .map(messages -> KingbaseESResult.toResult(this.resources,
+                Operators.discardOnCancel(messages, () -> canceled.set(true))
+                    .doOnDiscard(ReferenceCounted.class, ReferenceCountUtil::release), factory))
             .as(source -> Operators.discardOnCancel(source, () -> {
                 canceled.set(true);
                 onCancel.complete(null);

@@ -46,7 +46,8 @@ final class SingleHostConnectionFunction implements ConnectionFunction {
             .delayUntil(client -> getCredentials().flatMapMany(credentials -> StartupMessageFlow
                     .exchange(auth -> getAuthenticationHandler(auth, credentials, client.getContext()), client, this.configuration.getDatabase(), credentials.getUsername(),
                         getParameterProvider(this.configuration, settings)))
-                .handle(ExceptionFactory.INSTANCE::handleErrorResponse));
+                .handle(ExceptionFactory.INSTANCE::handleErrorResponse)
+                .doFinally(client::closeOnCancel));
     }
 
     private static KingbaseESStartupParameterProvider getParameterProvider(KingbaseESConnectionConfiguration configuration, ConnectionSettings settings) {

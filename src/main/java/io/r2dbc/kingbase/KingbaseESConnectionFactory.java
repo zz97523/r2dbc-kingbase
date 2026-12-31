@@ -31,7 +31,6 @@ import io.r2dbc.kingbase.client.ReactorNettyClient;
 import io.r2dbc.kingbase.codec.DefaultCodecs;
 import io.r2dbc.kingbase.extension.CodecRegistrar;
 import io.r2dbc.kingbase.util.Assert;
-import io.r2dbc.kingbase.util.Operators;
 import io.r2dbc.spi.ConnectionFactory;
 import io.r2dbc.spi.ConnectionFactoryMetadata;
 import io.r2dbc.spi.IsolationLevel;
@@ -140,12 +139,12 @@ public final class KingbaseESConnectionFactory implements ConnectionFactory {
                         DefaultPortalNameSupplier.INSTANCE, statementCache, isolationLevel, this.configuration))
                     .delayUntil(connection -> prepareConnection(connection, client.getByteBufAllocator(), codecs,
                         forReplication))
+                    .doFinally(client::closeOnCancel)
                     .onErrorResume(throwable -> closeWithError(client, throwable));
             })
             .onErrorMap(e -> cannotConnect(e, connectionStrategy))
-            .flux()
-            .as(Operators::discardOnCancel)
-            .single()
+            // A pending connection has no consumer to reuse it. Propagate cancellation to
+            // the current connection attempt instead of draining an unfinished handshake.
             .doOnDiscard(KingbaseESConnection.class, connection -> connection.close().subscribe());
 
         Duration connectTimeout = this.configuration.getConnectTimeout();

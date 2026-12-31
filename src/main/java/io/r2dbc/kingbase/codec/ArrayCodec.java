@@ -121,6 +121,14 @@ class ArrayCodec<T> extends AbstractCodec<Object[]> {
     }
 
     @Override
+    public Class<?> type() {
+        if (this.dataType == KingbaseESObjectId.BYTEA_ARRAY) {
+            return Array.newInstance(this.componentType, 0).getClass();
+        }
+        return super.type();
+    }
+
+    @Override
     public boolean canEncode(Object value) {
         Assert.requireNonNull(value, "value must not be null");
 
@@ -173,8 +181,12 @@ class ArrayCodec<T> extends AbstractCodec<Object[]> {
     Class<?> getActualComponentType(Class<?> requestedType) {
 
         Class<?> type = requestedType;
+        // A BYTEA element is itself a byte[]. Only peel off the database array dimensions.
         while (type.isArray()) {
             type = type.getComponentType();
+            if (type == this.componentType) {
+                break;
+            }
         }
 
         return type;
@@ -222,7 +234,7 @@ class ArrayCodec<T> extends AbstractCodec<Object[]> {
     boolean isTypeAssignable(Class<?> type) {
         Assert.requireNonNull(type, "type must not be null");
 
-        return type.isArray() && this.componentType.equals(getBaseComponentType(type));
+        return type.isArray() && this.componentType.equals(getActualComponentType(type));
     }
 
     @Override
@@ -234,14 +246,19 @@ class ArrayCodec<T> extends AbstractCodec<Object[]> {
         return sb.toString();
     }
 
-    private static Class<?> getBaseComponentType(Class<?> type) {
-        Class<?> t = type;
-
-        while (t.getComponentType() != null) {
-            t = t.getComponentType();
+    private static void checkDimensions(Class<?> returnType, Class<?> componentType, int dimensions) {
+        if (returnType == Object.class) {
+            return;
         }
-
-        return t;
+        int expected = 0;
+        Class<?> type = returnType;
+        while (type.isArray() && type != componentType) {
+            expected++;
+            type = type.getComponentType();
+        }
+        if (expected != dimensions) {
+            throw new IllegalArgumentException("Dimensions mismatch: " + expected + " expected, but " + dimensions + " returned from DB");
+        }
     }
 
     private static int getDimensions(List<?> list) {
@@ -268,9 +285,7 @@ class ArrayCodec<T> extends AbstractCodec<Object[]> {
             return (T[]) Array.newInstance(componentType, 0);
         }
 
-        if (returnType != Object.class) {
-            Assert.requireArrayDimension(returnType, dimensions, "Dimensions mismatch: %s expected, but %s returned from DB");
-        }
+        checkDimensions(returnType, componentType, dimensions);
 
         buffer.skipBytes(4); // flags: 0=no-nulls, 1=has-nulls
         buffer.skipBytes(4); // element oid
@@ -298,9 +313,7 @@ class ArrayCodec<T> extends AbstractCodec<Object[]> {
 
         int dimensions = getDimensions(elements);
 
-        if (returnType != Object.class) {
-            Assert.requireArrayDimension(returnType, dimensions, "Dimensions mismatch: %s expected, but %s returned from DB");
-        }
+        checkDimensions(returnType, componentType, dimensions);
 
         return toArray(elements, (Class<T>) createArrayType(componentType, dimensions).getComponentType());
     }

@@ -98,7 +98,7 @@ public final class NotificationResponse implements BackendMessage {
     public String toString() {
         return "NotificationResponse{" +
             "name='" + this.name + '\'' +
-            ", payload='" + this.payload + '\'' +
+            ", payload=..." +
             ", processId=" + this.processId +
             '}';
     }

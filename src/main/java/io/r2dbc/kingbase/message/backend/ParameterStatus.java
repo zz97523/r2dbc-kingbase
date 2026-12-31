@@ -84,7 +84,7 @@ public final class ParameterStatus implements BackendMessage {
     public String toString() {
         return "ParameterStatus{" +
             "name='" + this.name + '\'' +
-            ", value='" + this.value + '\'' +
+            ", value=..." +
             '}';
     }
 

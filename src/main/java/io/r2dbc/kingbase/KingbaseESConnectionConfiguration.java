@@ -214,7 +214,7 @@ public final class KingbaseESConnectionConfiguration {
             ", maxMessageSize=" + this.maxMessageSize +
             ", multiHostConfiguration='" + this.multiHostConfiguration + '\'' +
             ", noticeLogLevel='" + this.noticeLogLevel + '\'' +
-            ", options='" + this.options + '\'' +
+            ", options=..." +
             ", password='" + obfuscate(this.password != null ? 4 : 0) + '\'' +
             ", preferAttachedBuffers=" + this.preferAttachedBuffers +
             ", singleHostConfiguration=" + this.singleHostConfiguration +
@@ -222,7 +222,7 @@ public final class KingbaseESConnectionConfiguration {
             ", tcpKeepAlive=" + this.tcpKeepAlive +
             ", tcpNoDelay=" + this.tcpNoDelay +
             ", timeZone=" + this.timeZone +
-            ", username='" + this.username + '\'' +
+            ", username=..." +
             '}';
     }
 
@@ -1238,7 +1238,7 @@ public final class KingbaseESConnectionConfiguration {
                 ", maxMessageSize='" + this.maxMessageSize + '\'' +
                 ", multiHostConfiguration='" + this.multiHostConfiguration + '\'' +
                 ", noticeLogLevel='" + this.noticeLogLevel + '\'' +
-                ", parameters='" + this.options + '\'' +
+                ", parameters=..." +
                 ", password='" + obfuscate(this.password != null ? 4 : 0) + '\'' +
                 ", preparedStatementCacheQueries='" + this.preparedStatementCacheQueries + '\'' +
                 ", schema='" + this.schema + '\'' +
@@ -1247,16 +1247,16 @@ public final class KingbaseESConnectionConfiguration {
                 ", sslEngineCustomizer='" + this.sslEngineCustomizer + '\'' +
                 ", sslParametersFactory='" + this.sslParametersFactory + '\'' +
                 ", sslMode='" + this.sslMode + '\'' +
-                ", sslRootCert='" + this.sslRootCert + '\'' +
-                ", sslCert='" + this.sslCert + '\'' +
-                ", sslKey='" + this.sslKey + '\'' +
+                ", sslRootCert=..." +
+                ", sslCert=..." +
+                ", sslKey=..." +
                 ", sslSni='" + this.sslSni + '\'' +
                 ", statementTimeout='" + this.statementTimeout + '\'' +
                 ", sslHostnameVerifier='" + this.sslHostnameVerifier + '\'' +
                 ", tcpKeepAlive='" + this.tcpKeepAlive + '\'' +
                 ", tcpNoDelay='" + this.tcpNoDelay + '\'' +
                 ", timeZone='" + this.timeZone + '\'' +
-                ", username='" + this.username + '\'' +
+                ", username=..." +
                 '}';
         }
 

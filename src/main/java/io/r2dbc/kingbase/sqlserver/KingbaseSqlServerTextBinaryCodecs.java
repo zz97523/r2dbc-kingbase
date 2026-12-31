@@ -419,10 +419,9 @@ final class KingbaseSqlServerTextBinaryCodecs {
 
         @Override
         public boolean canDecode(int dataType, Format format, Class<?> type) {
-            // Object.class is the default row.get(index) path.  SQL Server-compatible
-            // binary columns must use the byte[] codec on that path as well; otherwise
-            // the generic text codec returns the server's 0x... representation.
-            return (type == byte[].class || (type == Object.class && this.typeOids.isBinary(dataType)))
+            // Native BYTEA defaults to ByteBuffer. Keep T-SQL binary columns on byte[].
+            return (type == byte[].class || (type == Object.class && this.typeOids.isBinary(dataType)
+                && !KingbaseSqlServerTypeOids.equalsProtocolType(dataType, BYTEA)))
                 && this.typeOids.canDecodeTextExtension(dataType, format,
                 this.typeOids.isBinary(dataType) || this.typeOids.isText(dataType));
         }
@@ -476,7 +475,9 @@ final class KingbaseSqlServerTextBinaryCodecs {
 
         @Override
         public boolean canDecode(int dataType, Format format, Class<?> type) {
-            return type == ByteBuffer.class && this.delegate.canDecode(dataType, format, byte[].class);
+            return (type == ByteBuffer.class
+                || (type == Object.class && KingbaseSqlServerTypeOids.equalsProtocolType(dataType, BYTEA)))
+                && this.delegate.canDecode(dataType, format, byte[].class);
         }
 
         @Override

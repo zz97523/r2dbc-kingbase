@@ -77,6 +77,19 @@ final class KingbaseSqlServerCompatibilityCodecUnitTests {
     }
 
     @Test
+    void shouldDefaultOnlyNativeByteaToByteBuffer() {
+        int bytea = KingbaseESObjectId.BYTEA.getObjectId();
+        for (io.r2dbc.kingbase.message.Format format : io.r2dbc.kingbase.message.Format.values()) {
+            org.assertj.core.api.Assertions.assertThat(this.codecs.preferredType(bytea, format))
+                .isEqualTo(ByteBuffer.class);
+            org.assertj.core.api.Assertions.assertThat(this.codecs.preferredType(VARBINARY, format))
+                .isEqualTo(byte[].class);
+            org.assertj.core.api.Assertions.assertThat(this.codecs.preferredType(ROWVERSION, format))
+                .isEqualTo(byte[].class);
+        }
+    }
+
+    @Test
     void shouldUseJdbcCompatibleMoneyAndXmlMappings() {
         Object money = this.codecs.decode(ByteBufUtils.encode(TEST, "12.34"),
             MONEY, FORMAT_TEXT, Object.class);

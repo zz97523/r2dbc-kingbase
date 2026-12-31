@@ -126,7 +126,7 @@ public final class StartupMessage implements FrontendMessage {
     public String toString() {
         return "StartupMessage{" +
             "database='" + this.database + '\'' +
-            ", username='" + this.username + '\'' +
+            ", username=..." +
             '}';
     }
 

@@ -24,6 +24,7 @@ import io.r2dbc.kingbase.message.backend.BackendMessage;
 import io.r2dbc.kingbase.message.frontend.FrontendMessage;
 import io.r2dbc.kingbase.message.frontend.StartupMessage;
 import io.r2dbc.kingbase.util.Assert;
+import io.r2dbc.kingbase.util.StartupScheduler;
 import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
@@ -80,6 +81,10 @@ public final class StartupMessageFlow {
         AtomicReference<AuthenticationHandler> authenticationHandler = new AtomicReference<>(null);
 
         return client.exchange(requests.asFlux().startWith(new StartupMessage(database, username, parameterProvider)))
+            // Authentication can access local interfaces and the system random source.
+            // Keep the exchange ordered without blocking the network event loop.
+            // Keep demand available for the entire startup response, including ReadyForQuery.
+            .publishOn(StartupScheduler.instance())
             .handle((message, sink) -> {
                 if (message instanceof AuthenticationOk) {
                     requests.emitComplete(Sinks.EmitFailureHandler.FAIL_FAST);

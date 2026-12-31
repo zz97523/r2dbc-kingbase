@@ -144,7 +144,8 @@ public final class MultiHostConnectionStrategy implements ConnectionStrategy {
                     }
 
                     return client.close().then(Mono.empty());
-                });
+                })
+                .doFinally(client::closeOnCancel);
         });
 
     }

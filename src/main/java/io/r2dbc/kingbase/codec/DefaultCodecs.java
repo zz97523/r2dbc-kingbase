@@ -323,7 +323,7 @@ public final class DefaultCodecs implements Codecs, CodecRegistry {
             }
         }
 
-        throw new IllegalArgumentException(String.format("Cannot encode parameter of type %s (%s)", value.getClass().getName(), parameterValue));
+        throw new IllegalArgumentException(String.format("Cannot encode parameter of type %s", value.getClass().getName()));
     }
 
     @Override

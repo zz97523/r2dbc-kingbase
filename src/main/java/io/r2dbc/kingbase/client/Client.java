@@ -28,6 +28,7 @@ import org.reactivestreams.Subscriber;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.SignalType;
 import reactor.core.scheduler.Scheduler;
 
 import java.util.Optional;
@@ -67,6 +68,13 @@ public interface Client {
      * @return a {@link Mono} that indicates that a client has been closed
      */
     Mono<Void> close();
+
+    /** Release a client still owned by an interrupted connection attempt after upstream cancellation. */
+    default void closeOnCancel(SignalType signal) {
+        if (signal == SignalType.CANCEL) {
+            close().subscribe();
+        }
+    }
 
     /**
      * Perform an exchange of messages. Note that the {@link ReadyForQuery} frame is not emitted through the resulting {@link Flux}.
