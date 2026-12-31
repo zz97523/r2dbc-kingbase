@@ -146,9 +146,10 @@ final class KingbaseSqlServerCodecs {
             io.r2dbc.kingbase.codec.ArrayCodec::escapeArrayElement, true,
             "nvarchar", "nchar", "varcharbyte", "bpcharbyte", "varchar", "text", "ntext", "bpchar",
             "clob", "nclob");
+        // Use the native BYTEA array input function for hex-escaped binary elements.
         addArrays(codecs, allocator, typeOids, binary, byte[].class,
             value -> io.r2dbc.kingbase.codec.ArrayCodec.escapeArrayElement("\\x"
-                + io.netty.buffer.ByteBufUtil.hexDump(value)), true, "varbinary", "binary", "image", "bytea");
+                + io.netty.buffer.ByteBufUtil.hexDump(value)), true, "bytea", "varbinary", "binary", "image");
         addArrays(codecs, allocator, typeOids, uuid, UUID.class,
             value -> io.r2dbc.kingbase.codec.ArrayCodec.escapeArrayElement(value.toString()), true,
             "uniqueidentifier", "uuid");

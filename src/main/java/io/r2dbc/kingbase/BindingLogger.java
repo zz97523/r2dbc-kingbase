@@ -4,8 +4,6 @@ import io.r2dbc.kingbase.client.ConnectionContext;
 import reactor.util.Logger;
 import reactor.util.Loggers;
 
-import java.util.Objects;
-
 /**
  * Binding logger to log parameter bindings
  *
@@ -20,14 +18,14 @@ final class BindingLogger {
     static void logBind(ConnectionContext connectionContext, int index, Object bindValue) {
 
         if (LOGGING_ENABLED) {
-            BINDING_LOGGER.debug(connectionContext.getMessage("Bind parameter [{}] to: {}"), index, Objects.toString(bindValue));
+            BINDING_LOGGER.debug(connectionContext.getMessage("Bind parameter [{}] with type {}"), index, bindValue.getClass().getName());
         }
     }
 
     static void logBind(ConnectionContext connectionContext, String name, Object bindValue) {
 
         if (LOGGING_ENABLED) {
-            BINDING_LOGGER.debug(connectionContext.getMessage("Bind parameter [{}] to: {}"), name, Objects.toString(bindValue));
+            BINDING_LOGGER.debug(connectionContext.getMessage("Bind parameter [{}] with type {}"), name, bindValue.getClass().getName());
         }
     }
 

@@ -145,8 +145,8 @@ public final class StartupMessage implements FrontendMessage {
         return "StartupMessage{" +
             "applicationName='" + applicationName + '\'' +
             ", database='" + database + '\'' +
-            ", username='" + username + '\'' +
-            ", options='" + options + '\'' +
+            ", username=..." +
+            ", options=..." +
             '}';
     }
 

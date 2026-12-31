@@ -220,7 +220,7 @@ class KingbaseESSegmentResultUnitTests {
 
         List<Field> fields = Arrays.asList(
             new Field(FieldType.CODE, "28000"),
-            new Field(FieldType.MESSAGE, "error message desc")
+            new Field(FieldType.MESSAGE, "Authentication failed for private-user")
         );
 
         KingbaseESSegmentResult result = KingbaseESSegmentResult.toResult(MockContext.empty(), Flux.just(new ErrorResponse(fields)), ExceptionFactory.INSTANCE);
@@ -232,7 +232,8 @@ class KingbaseESSegmentResultUnitTests {
             Result.Message message = (Result.Message) data;
             assertThat(message.errorCode()).isZero();
             assertThat(message.sqlState()).isEqualTo("28000");
-            assertThat(message.message()).isEqualTo("error message desc");
+            assertThat(message.message()).isEqualTo("Authentication or authorization failed");
+            assertThat(message.exception().getMessage()).isEqualTo(message.message());
             assertThat(message.exception()).isInstanceOf(R2dbcPermissionDeniedException.class);
 
             return Mono.just(data);

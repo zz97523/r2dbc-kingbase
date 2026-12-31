@@ -281,7 +281,7 @@ final class KingbaseESSegmentResult extends AbstractReferenceCounted implements 
 
         public KingbaseESErrorSegment(ErrorResponse response, ExceptionFactory factory) {
             this.factory = factory;
-            this.details = new ErrorDetails(response.getFields());
+            this.details = ExceptionFactory.safeDetails(new ErrorDetails(response.getFields()));
         }
 
         @Override

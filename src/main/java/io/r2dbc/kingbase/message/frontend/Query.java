@@ -81,7 +81,7 @@ public final class Query implements FrontendMessage {
     @Override
     public String toString() {
         return "Query{" +
-            "query='" + this.query + '\'' +
+            "length=" + this.query.length() +
             '}';
     }
 

@@ -22,7 +22,6 @@ import io.netty.buffer.Unpooled;
 import io.r2dbc.kingbase.client.EncodedParameter;
 import io.r2dbc.kingbase.message.Format;
 import io.r2dbc.kingbase.util.Assert;
-import io.r2dbc.kingbase.util.ByteBufUtils;
 
 import static io.r2dbc.kingbase.message.Format.FORMAT_TEXT;
 
@@ -34,7 +33,7 @@ final class BinaryByteArrayCodec extends AbstractBinaryCodec<byte[]> {
 
     @Override
     byte[] doDecode(ByteBuf buffer, KingbaseESTypeIdentifier dataType, Format format, Class<? extends byte[]> type) {
-        return decode(format, buffer);
+        return decode(format, buffer, dataType);
     }
 
     @Override
@@ -48,7 +47,7 @@ final class BinaryByteArrayCodec extends AbstractBinaryCodec<byte[]> {
     public String encodeToText(byte[] value) {
         Assert.requireNonNull(value, "value must not be null");
 
-        return ByteBufUtils.decode(encodeToHex(Unpooled.wrappedBuffer(value)));
+        return encodeArrayElement(Unpooled.wrappedBuffer(value));
     }
 
 }

@@ -58,7 +58,7 @@ final class KingbaseESBatch implements io.r2dbc.kingbase.api.KingbaseESBatch {
     public String toString() {
         return "KingbaseESBatch{" +
             "context=" + this.context +
-            ", statements=" + this.statements +
+            ", statementCount=" + this.statements.size() +
             '}';
     }
 

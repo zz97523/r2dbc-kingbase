@@ -181,6 +181,7 @@ public final class KingbaseESConnectionFactory implements ConnectionFactory {
                     .delayUntil(connection -> {
                         return prepareConnection(connection, client.getByteBufAllocator(), codecs, forReplication);
                     })
+                    .doFinally(client::closeOnCancel)
                     .onErrorResume(throwable -> this.closeWithError(client, throwable));
             }).onErrorMap(this::cannotConnect);
 
@@ -198,7 +199,8 @@ public final class KingbaseESConnectionFactory implements ConnectionFactory {
             .delayUntil(client -> StartupMessageFlow
                 .exchange(this.configuration.getApplicationName(), this::getAuthenticationHandler, client, this.configuration.getDatabase(), this.configuration.getUsername(),
                     options)
-                .handle(ExceptionFactory.INSTANCE::handleErrorResponse))
+                .handle(ExceptionFactory.INSTANCE::handleErrorResponse)
+                .doFinally(signal -> client.closeOnCancel(signal)))
             .cast(Client.class);
     }
 

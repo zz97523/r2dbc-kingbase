@@ -17,6 +17,7 @@
 package io.r2dbc.kingbase;
 
 import io.r2dbc.kingbase.api.KingbaseESConnection;
+import io.r2dbc.kingbase.util.StartupScheduler;
 import io.r2dbc.spi.R2dbcNonTransientResourceException;
 import reactor.core.publisher.Mono;
 import reactor.util.Logger;
@@ -87,6 +88,8 @@ public final class KingbaseDatabaseModeDetector {
             .next()
             .switchIfEmpty(Mono.error(new R2dbcNonTransientResourceException(
                 "SHOW database_mode returned no row")))
+            // The configured logging backend may write synchronously to a file or console.
+            .publishOn(StartupScheduler.instance())
             .map(raw -> {
                 if (raw.isEmpty()) {
                     throw new R2dbcNonTransientResourceException("SHOW database_mode returned empty value");

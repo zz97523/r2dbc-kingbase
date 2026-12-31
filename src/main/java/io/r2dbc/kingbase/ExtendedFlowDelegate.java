@@ -87,6 +87,11 @@ class ExtendedFlowDelegate {
      * @throws IllegalArgumentException if {@code bindings}, {@code client}, {@code portalNameSupplier}, or {@code statementName} is {@code null}
      */
     public static Flux<BackendMessage> runQuery(ConnectionResources resources, ExceptionFactory factory, String query, Binding binding, List<ByteBuf> values, int fetchSize) {
+        return runQuery(resources, factory, query, binding, values, fetchSize, new AtomicBoolean());
+    }
+
+    static Flux<BackendMessage> runQuery(ConnectionResources resources, ExceptionFactory factory, String query,
+                                         Binding binding, List<ByteBuf> values, int fetchSize, AtomicBoolean isCanceled) {
 
         StatementCache cache = resources.getStatementCache();
         Client client = resources.getClient();
@@ -104,14 +109,14 @@ class ExtendedFlowDelegate {
             if (fetchSize == NO_LIMIT || implicitTransactions) {
                 exchange = fetchAll(operator, client, portal);
             } else {
-                exchange = fetchCursoredWithSync(operator, client, portal, fetchSize);
+                exchange = fetchCursoredWithSync(operator, client, portal, fetchSize, isCanceled);
             }
         } else {
 
             if (fetchSize == NO_LIMIT) {
                 exchange = fetchAll(operator, client, portal);
             } else {
-                exchange = fetchCursoredWithFlush(operator, client, portal, fetchSize);
+                exchange = fetchCursoredWithFlush(operator, client, portal, fetchSize, isCanceled);
             }
         }
 
@@ -153,10 +158,9 @@ class ExtendedFlowDelegate {
      * @param fetchSize fetch size per roundtrip
      * @return the resulting message stream
      */
-    private static Flux<BackendMessage> fetchCursoredWithSync(ExtendedFlowOperator operator, Client client, String portal, int fetchSize) {
+    private static Flux<BackendMessage> fetchCursoredWithSync(ExtendedFlowOperator operator, Client client, String portal, int fetchSize, AtomicBoolean isCanceled) {
 
         Sinks.Many<FrontendMessage> requests = Sinks.many().unicast().onBackpressureBuffer(Queues.<FrontendMessage>small().get());
-        AtomicBoolean isCanceled = new AtomicBoolean(false);
         AtomicBoolean done = new AtomicBoolean(false);
 
         MessageFactory factory = () -> operator.getMessages(Arrays.asList(new Execute(portal, fetchSize), Sync.INSTANCE));
@@ -216,10 +220,9 @@ class ExtendedFlowDelegate {
      * @param fetchSize fetch size per roundtrip
      * @return the resulting message stream
      */
-    private static Flux<BackendMessage> fetchCursoredWithFlush(ExtendedFlowOperator operator, Client client, String portal, int fetchSize) {
+    private static Flux<BackendMessage> fetchCursoredWithFlush(ExtendedFlowOperator operator, Client client, String portal, int fetchSize, AtomicBoolean isCanceled) {
 
         Sinks.Many<FrontendMessage> requests = Sinks.many().unicast().onBackpressureBuffer(Queues.<FrontendMessage>small().get());
-        AtomicBoolean isCanceled = new AtomicBoolean(false);
 
         MessageFactory factory = () -> operator.getMessages(Arrays.asList(new Execute(portal, fetchSize), Flush.INSTANCE));
 

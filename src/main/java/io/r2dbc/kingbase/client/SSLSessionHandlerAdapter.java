@@ -47,17 +47,18 @@ final class SSLSessionHandlerAdapter extends AbstractKingbaseESSSLHandlerAdapter
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) {
         ByteBuf buf = (ByteBuf) msg;
-        char response = (char) buf.readByte();
         try {
+            char response = (char) buf.readByte();
             switch (response) {
                 case 'S':
                     processSslEnabled(ctx, buf);
                     break;
                 case 'N':
+                    // The response is complete. In PREFER mode the next frame is a plain startup message.
+                    ctx.pipeline().remove(this);
                     processSslDisabled();
                     break;
                 default:
-                    buf.release();
                     throw new IllegalStateException("Unknown SSLResponse from server: '" + response + "'");
             }
         } finally {

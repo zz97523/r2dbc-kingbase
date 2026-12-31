@@ -118,7 +118,7 @@ final class BoundedStatementCache implements StatementCache {
             .closeStatement(this.client, statementName)
             .handle(factory::handleErrorResponse)
             .subscribe(it -> {
-            }, err -> LOGGER.warn(String.format("Cannot close statement %s (%s)", lastAccessedStatement.getValue(), lastAccessedStatement.getKey().sql), err));
+            }, err -> LOGGER.warn(String.format("Cannot close statement %s", lastAccessedStatement.getValue()), err));
     }
 
     /**

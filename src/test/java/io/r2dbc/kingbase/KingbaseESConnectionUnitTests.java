@@ -248,7 +248,7 @@ final class KingbaseESConnectionUnitTests {
     void createStatementIllegal() {
         assertThatIllegalArgumentException().isThrownBy(() -> createConnection(NO_OP, MockCodecs.empty(), this.statementCache).createStatement("test-query-$1-1 ; " +
             "test-query-$1-2"))
-            .withMessage("Statement 'test-query-$1-1 ; test-query-$1-2' cannot be created. This is often due to the presence of both multiple statements and parameters at the same time.");
+            .withMessage("Statement cannot be created. This is often due to the presence of both multiple statements and parameters at the same time.");
     }
 
     @Test

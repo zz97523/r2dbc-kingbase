@@ -81,7 +81,7 @@ public final class BackendKeyData implements BackendMessage {
     public String toString() {
         return "BackendKeyData{" +
             "processId=" + this.processId +
-            ", secretKey=" + this.secretKey +
+            ", secretKey=..." +
             '}';
     }
 

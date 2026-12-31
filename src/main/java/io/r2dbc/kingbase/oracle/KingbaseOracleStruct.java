@@ -77,7 +77,7 @@ public final class KingbaseOracleStruct extends KingbaseOracleObject {
     private static Object[] parse(String value) {
         if (value == null || value.length() < 2 || value.charAt(0) != '('
             || value.charAt(value.length() - 1) != ')') {
-            throw new IllegalArgumentException("Invalid Oracle structured value: " + value);
+            throw new IllegalArgumentException("Invalid Oracle structured value");
         }
         if (value.length() == 2) {
             return new Object[0];

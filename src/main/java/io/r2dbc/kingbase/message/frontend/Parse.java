@@ -121,7 +121,7 @@ public final class Parse implements FrontendMessage, FrontendMessage.DirectEncod
         return "Parse{" +
             "name='" + this.name + '\'' +
             ", parameters=" + Arrays.toString(this.parameters) +
-            ", query='" + this.query + '\'' +
+            ", queryLength=" + this.query.length() +
             '}';
     }
 

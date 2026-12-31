@@ -23,6 +23,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.ChannelPipeline;
 import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
+import io.netty.handler.logging.ByteBufFormat;
 import io.netty.handler.logging.LogLevel;
 import io.netty.handler.logging.LoggingHandler;
 import io.netty.util.ReferenceCountUtil;
@@ -396,10 +397,13 @@ public final class ReactorNettyClient implements Client {
             InternalLogger logger = InternalLoggerFactory.getInstance(ReactorNettyClient.class);
             if (logger.isTraceEnabled()) {
                 pipeline.addFirst(LoggingHandler.class.getSimpleName(),
-                    new LoggingHandler(ReactorNettyClient.class, LogLevel.TRACE));
+                    new LoggingHandler(ReactorNettyClient.class, LogLevel.TRACE, ByteBufFormat.SIMPLE));
             }
 
-            return registerSslHandler(settings.getSslConfig(), it).thenReturn(new ReactorNettyClient(it, settings));
+            return registerSslHandler(settings.getSslConfig(), it)
+                .thenReturn(new ReactorNettyClient(it, settings))
+                .doOnCancel(() -> it.dispose())
+                .doOnError(error -> it.dispose());
         });
     }
 
@@ -494,7 +498,7 @@ public final class ReactorNettyClient implements Client {
 
         StringJoiner joiner = new StringJoiner(", ");
         for (Field field : fields) {
-            joiner.add(field.getType().name() + "=" + field.getValue());
+            joiner.add(field.toString());
         }
 
         return joiner.toString();

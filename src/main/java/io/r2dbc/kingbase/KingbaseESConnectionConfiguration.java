@@ -199,15 +199,15 @@ public final class KingbaseESConnectionConfiguration {
             ", lockWaitTimeout='" + this.lockWaitTimeout +
             ", loopResources='" + this.loopResources + '\'' +
             ", noticeLogLevel='" + this.noticeLogLevel + '\'' +
-            ", options='" + this.options + '\'' +
-            ", password='" + obfuscate(this.password != null ? this.password.length() : 0) + '\'' +
+            ", options=..." +
+            ", password='" + obfuscate(this.password != null ? 4 : 0) + '\'' +
             ", port=" + this.port +
             ", preferAttachedBuffers=" + this.preferAttachedBuffers +
             ", socket=" + this.socket +
             ", statementTimeout=" + this.statementTimeout +
             ", tcpKeepAlive=" + this.tcpKeepAlive +
             ", tcpNoDelay=" + this.tcpNoDelay +
-            ", username='" + this.username + '\'' +
+            ", username=..." +
             '}';
     }
 
@@ -965,22 +965,22 @@ public final class KingbaseESConnectionConfiguration {
                 ", lockWaitTimeout='" + this.lockWaitTimeout + '\'' +
                 ", loopResources='" + this.loopResources + '\'' +
                 ", noticeLogLevel='" + this.noticeLogLevel + '\'' +
-                ", parameters='" + this.options + '\'' +
-                ", password='" + obfuscate(this.password != null ? this.password.length() : 0) + '\'' +
+                ", parameters=..." +
+                ", password='" + obfuscate(this.password != null ? 4 : 0) + '\'' +
                 ", port=" + this.port +
                 ", preparedStatementCacheQueries='" + this.preparedStatementCacheQueries + '\'' +
                 ", schema='" + this.schema + '\'' +
                 ", socket='" + this.socket + '\'' +
                 ", sslContextBuilderCustomizer='" + this.sslContextBuilderCustomizer + '\'' +
                 ", sslMode='" + this.sslMode + '\'' +
-                ", sslRootCert='" + this.sslRootCert + '\'' +
-                ", sslCert='" + this.sslCert + '\'' +
-                ", sslKey='" + this.sslKey + '\'' +
+                ", sslRootCert=..." +
+                ", sslCert=..." +
+                ", sslKey=..." +
                 ", statementTimeout='" + this.statementTimeout + '\'' +
                 ", sslHostnameVerifier='" + this.sslHostnameVerifier + '\'' +
                 ", tcpKeepAlive='" + this.tcpKeepAlive + '\'' +
                 ", tcpNoDelay='" + this.tcpNoDelay + '\'' +
-                ", username='" + this.username + '\'' +
+                ", username=..." +
                 '}';
         }
 

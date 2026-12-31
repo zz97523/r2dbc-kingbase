@@ -109,6 +109,19 @@ final class KingbaseSqlServerCodecUnitTests {
     }
 
     @Test
+    void shouldDefaultOnlyNativeByteaToByteBuffer() {
+        int bytea = KingbaseESObjectId.BYTEA.getObjectId();
+        for (io.r2dbc.kingbase.message.Format format : io.r2dbc.kingbase.message.Format.values()) {
+            org.assertj.core.api.Assertions.assertThat(this.codecs.preferredType(bytea, format))
+                .isEqualTo(ByteBuffer.class);
+            org.assertj.core.api.Assertions.assertThat(this.codecs.preferredType(VARBINARY, format))
+                .isEqualTo(byte[].class);
+            org.assertj.core.api.Assertions.assertThat(this.codecs.preferredType(ROWVERSION, format))
+                .isEqualTo(byte[].class);
+        }
+    }
+
+    @Test
     void shouldEncodeTemporalNullsWithResolvedSqlServerOids() {
         assertThat(this.codecs.encodeNull(LocalDate.class)).hasType(DATE);
         assertThat(this.codecs.encodeNull(LocalTime.class)).hasType(TIME);

@@ -86,7 +86,7 @@ public final class Field {
     public String toString() {
         return "Field{" +
             "type=" + this.type +
-            ", value='" + this.value + '\'' +
+            ", value=" + (this.type == FieldType.CODE ? this.value : "...") +
             '}';
     }
 
